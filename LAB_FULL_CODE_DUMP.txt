@@ -1,0 +1,3421 @@
+Generated: 2026-04-23 16:21:53
+
+======================================================================
+FILE: src/model/Product.java
+======================================================================
+package model;
+
+import java.io.Serializable;
+
+/**
+ * Product Model Class
+ * Represents a product in the inventory
+ */
+public class Product implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private int productId;
+    private String productName;
+    private String category;
+    private int quantity;
+    private double costPrice;
+    private double sellingPrice;
+    private String supplier;
+
+    /**
+     * Constructor for Product
+     */
+    public Product(int productId, String productName, String category, int quantity, double costPrice, double sellingPrice, String supplier) {
+        this.productId = productId;
+        this.productName = productName;
+        this.category = category;
+        this.quantity = quantity;
+        this.costPrice = costPrice;
+        this.sellingPrice = sellingPrice;
+        this.supplier = supplier;
+    }
+
+    public Product(int productId, String productName, String category, int quantity, double price, String supplier) {
+        this(productId, productName, category, quantity, price, price, supplier);
+    }
+
+    /**
+     * Getters and Setters
+     */
+    public int getProductId() {
+        return productId;
+    }
+
+    public void setProductId(int productId) {
+        this.productId = productId;
+    }
+
+    public String getProductName() {
+        return productName;
+    }
+
+    public void setProductName(String productName) {
+        this.productName = productName;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(int quantity) {
+        this.quantity = quantity;
+    }
+
+    public double getCostPrice() {
+        return costPrice;
+    }
+
+    public void setCostPrice(double costPrice) {
+        this.costPrice = costPrice;
+    }
+
+    public double getSellingPrice() {
+        return sellingPrice;
+    }
+
+    public void setSellingPrice(double sellingPrice) {
+        this.sellingPrice = sellingPrice;
+    }
+
+    public double getPrice() {
+        return sellingPrice;
+    }
+
+    public void setPrice(double price) {
+        this.sellingPrice = price;
+    }
+
+    public String getSupplier() {
+        return supplier;
+    }
+
+    public void setSupplier(String supplier) {
+        this.supplier = supplier;
+    }
+
+    /**
+     * toString method for debugging
+     */
+    @Override
+    public String toString() {
+        return "Product{" +
+                "productId=" + productId +
+                ", productName='" + productName + '\'' +
+                ", category='" + category + '\'' +
+                ", quantity=" + quantity +
+                ", costPrice=" + costPrice +
+                ", sellingPrice=" + sellingPrice +
+                ", supplier='" + supplier + '\'' +
+                '}';
+    }
+}
+
+
+======================================================================
+FILE: src/model/Transaction.java
+======================================================================
+package model;
+
+import java.io.Serializable;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+
+/**
+ * Transaction Class
+ * Represents a purchase or sales transaction
+ */
+public class Transaction implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private int transactionId;
+    private int productId;
+    private String productName;
+    private String transactionType; // "Purchase" or "Sales"
+    private int quantity;
+    private double unitPrice;
+    private double totalAmount;
+    private Date transactionDate;
+    private String notes;
+
+    public Transaction(int transactionId, int productId, String productName, String transactionType, 
+                      int quantity, double unitPrice, double totalAmount, String notes) {
+        this.transactionId = transactionId;
+        this.productId = productId;
+        this.productName = productName;
+        this.transactionType = transactionType;
+        this.quantity = quantity;
+        this.unitPrice = unitPrice;
+        this.totalAmount = totalAmount;
+        this.transactionDate = new Date();
+        this.notes = notes;
+    }
+
+    public Transaction(int transactionId, int productId, String productName, String transactionType,
+                      int quantity, double unitPrice, double totalAmount, Date transactionDate, String notes) {
+        this.transactionId = transactionId;
+        this.productId = productId;
+        this.productName = productName;
+        this.transactionType = transactionType;
+        this.quantity = quantity;
+        this.unitPrice = unitPrice;
+        this.totalAmount = totalAmount;
+        this.transactionDate = transactionDate;
+        this.notes = notes;
+    }
+
+    // Getters
+    public int getTransactionId() {
+        return transactionId;
+    }
+
+    public int getProductId() {
+        return productId;
+    }
+
+    public String getProductName() {
+        return productName;
+    }
+
+    public String getTransactionType() {
+        return transactionType;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public double getUnitPrice() {
+        return unitPrice;
+    }
+
+    public double getTotalAmount() {
+        return totalAmount;
+    }
+
+    public Date getTransactionDate() {
+        return transactionDate;
+    }
+
+    public String getTransactionDateFormatted() {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        return sdf.format(transactionDate);
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    // Setters
+    public void setNotes(String notes) {
+        this.notes = notes;
+    }
+
+    @Override
+    public String toString() {
+        return String.format("[%s] %s - %s: %d units @ $%.2f = $%.2f", 
+            getTransactionDateFormatted(), transactionType, productName, quantity, unitPrice, totalAmount);
+    }
+}
+
+
+======================================================================
+FILE: src/util/InventoryManager.java
+======================================================================
+package util;
+
+import model.Product;
+import model.Transaction;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+
+/**
+ * Inventory Manager Class
+ * Handles all CRUD operations and business logic for inventory using SQLite DB.
+ */
+public class InventoryManager {
+    private static final String DB_URL = "jdbc:sqlite:data/inventory.db";
+
+    public InventoryManager() {
+        initializeDatabase();
+    }
+
+    private Connection getConnection() throws SQLException {
+        try {
+            Files.createDirectories(Paths.get("data"));
+        } catch (IOException e) {
+            throw new SQLException("Could not create data directory", e);
+        }
+
+        Connection connection = DriverManager.getConnection(DB_URL);
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA foreign_keys = ON");
+        }
+        return connection;
+    }
+
+    private void initializeDatabase() {
+        String createProductsTableSql = "CREATE TABLE IF NOT EXISTS products (" +
+                "product_id INTEGER PRIMARY KEY," +
+                "product_name TEXT NOT NULL," +
+                "category TEXT NOT NULL," +
+                "quantity INTEGER NOT NULL," +
+                "cost_price REAL NOT NULL," +
+                "selling_price REAL NOT NULL," +
+                "supplier TEXT NOT NULL" +
+                ")";
+
+        String createTransactionsTableSql = "CREATE TABLE IF NOT EXISTS transactions (" +
+                "transaction_id INTEGER PRIMARY KEY," +
+                "product_id INTEGER NOT NULL," +
+                "product_name TEXT NOT NULL," +
+                "transaction_type TEXT NOT NULL," +
+                "quantity INTEGER NOT NULL," +
+                "unit_price REAL NOT NULL," +
+                "total_amount REAL NOT NULL," +
+                "transaction_date INTEGER NOT NULL," +
+                "notes TEXT," +
+                "FOREIGN KEY(product_id) REFERENCES products(product_id) ON DELETE CASCADE" +
+                ")";
+
+        try (Connection connection = getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute(createProductsTableSql);
+            statement.execute(createTransactionsTableSql);
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to initialize database. Ensure SQLite JDBC driver is available.", e);
+        }
+    }
+
+    private int getNextId(String tableName, String columnName, int startValue) {
+        String sql = "SELECT COALESCE(MAX(" + columnName + ") + 1, ?) AS next_id FROM " + tableName;
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, startValue);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (resultSet.next()) {
+                    return resultSet.getInt("next_id");
+                }
+            }
+        } catch (SQLException ignored) {
+        }
+        return startValue;
+    }
+
+    private Product mapProduct(ResultSet resultSet) throws SQLException {
+        return new Product(
+                resultSet.getInt("product_id"),
+                resultSet.getString("product_name"),
+                resultSet.getString("category"),
+                resultSet.getInt("quantity"),
+                resultSet.getDouble("cost_price"),
+                resultSet.getDouble("selling_price"),
+                resultSet.getString("supplier")
+        );
+    }
+
+    private Transaction mapTransaction(ResultSet resultSet) throws SQLException {
+        return new Transaction(
+                resultSet.getInt("transaction_id"),
+                resultSet.getInt("product_id"),
+                resultSet.getString("product_name"),
+                resultSet.getString("transaction_type"),
+                resultSet.getInt("quantity"),
+                resultSet.getDouble("unit_price"),
+                resultSet.getDouble("total_amount"),
+                new Date(resultSet.getLong("transaction_date")),
+                resultSet.getString("notes")
+        );
+    }
+
+    public List<Product> getAllProducts() {
+        List<Product> products = new ArrayList<>();
+        String sql = "SELECT * FROM products ORDER BY product_id";
+
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                products.add(mapProduct(resultSet));
+            }
+        } catch (SQLException ignored) {
+        }
+
+        return products;
+    }
+
+    public boolean addProduct(String name, String category, int quantity, double costPrice, double sellingPrice, String supplier) {
+        if (name == null || name.trim().isEmpty() || category == null || category.trim().isEmpty() ||
+                quantity < 0 || costPrice < 0 || sellingPrice < 0 || supplier == null || supplier.trim().isEmpty()) {
+            return false;
+        }
+
+        int nextProductId = getNextId("products", "product_id", 1001);
+        String sql = "INSERT INTO products(product_id, product_name, category, quantity, cost_price, selling_price, supplier) VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, nextProductId);
+            statement.setString(2, name.trim());
+            statement.setString(3, category.trim());
+            statement.setInt(4, quantity);
+            statement.setDouble(5, costPrice);
+            statement.setDouble(6, sellingPrice);
+            statement.setString(7, supplier.trim());
+            return statement.executeUpdate() > 0;
+        } catch (SQLException ignored) {
+            return false;
+        }
+    }
+
+    public boolean addProduct(String name, String category, int quantity, double price, String supplier) {
+        return addProduct(name, category, quantity, price, price, supplier);
+    }
+
+    public boolean updateProduct(int productId, String name, String category, int quantity, double costPrice, double sellingPrice, String supplier) {
+        if (name == null || name.trim().isEmpty() || category == null || category.trim().isEmpty() ||
+                quantity < 0 || costPrice < 0 || sellingPrice < 0 || supplier == null || supplier.trim().isEmpty()) {
+            return false;
+        }
+
+        String updateProductSql = "UPDATE products SET product_name = ?, category = ?, cost_price = ?, selling_price = ?, supplier = ? WHERE product_id = ?";
+        String updateTransactionNamesSql = "UPDATE transactions SET product_name = ? WHERE product_id = ?";
+
+        try (Connection connection = getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement updateProductStatement = connection.prepareStatement(updateProductSql);
+                 PreparedStatement updateTransactionStatement = connection.prepareStatement(updateTransactionNamesSql)) {
+                updateProductStatement.setString(1, name.trim());
+                updateProductStatement.setString(2, category.trim());
+                updateProductStatement.setDouble(3, costPrice);
+                updateProductStatement.setDouble(4, sellingPrice);
+                updateProductStatement.setString(5, supplier.trim());
+                updateProductStatement.setInt(6, productId);
+
+                int updatedProducts = updateProductStatement.executeUpdate();
+                if (updatedProducts == 0) {
+                    connection.rollback();
+                    return false;
+                }
+
+                updateTransactionStatement.setString(1, name.trim());
+                updateTransactionStatement.setInt(2, productId);
+                updateTransactionStatement.executeUpdate();
+
+                connection.commit();
+                return true;
+            } catch (SQLException e) {
+                connection.rollback();
+                return false;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException ignored) {
+            return false;
+        }
+    }
+
+    public boolean updateProduct(int productId, String name, String category, int quantity, double price, String supplier) {
+        return updateProduct(productId, name, category, quantity, price, price, supplier);
+    }
+
+    public boolean deleteProduct(int productId) {
+        String sql = "DELETE FROM products WHERE product_id = ?";
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, productId);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException ignored) {
+            return false;
+        }
+    }
+
+    public List<Product> searchByName(String name) {
+        List<Product> results = new ArrayList<>();
+        String sql = "SELECT * FROM products WHERE LOWER(product_name) LIKE ? ORDER BY product_id";
+
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, "%" + name.toLowerCase().trim() + "%");
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    results.add(mapProduct(resultSet));
+                }
+            }
+        } catch (SQLException ignored) {
+        }
+
+        return results;
+    }
+
+    public Product searchById(int productId) {
+        String sql = "SELECT * FROM products WHERE product_id = ?";
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, productId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (resultSet.next()) {
+                    return mapProduct(resultSet);
+                }
+            }
+        } catch (SQLException ignored) {
+        }
+        return null;
+    }
+
+    public List<Product> sortByName(boolean ascending) {
+        return getSortedProducts("product_name", ascending);
+    }
+
+    public List<Product> sortById(boolean ascending) {
+        return getSortedProducts("product_id", ascending);
+    }
+
+    public List<Product> sortByPrice(boolean ascending) {
+        return getSortedProducts("selling_price", ascending);
+    }
+
+    public List<Product> sortByQuantity(boolean ascending) {
+        return getSortedProducts("quantity", ascending);
+    }
+
+    private List<Product> getSortedProducts(String orderByColumn, boolean ascending) {
+        List<Product> products = new ArrayList<>();
+        String sql = "SELECT * FROM products ORDER BY " + orderByColumn + (ascending ? " ASC" : " DESC");
+
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                products.add(mapProduct(resultSet));
+            }
+        } catch (SQLException ignored) {
+        }
+
+        return products;
+    }
+
+    public int getProductCount() {
+        String sql = "SELECT COUNT(*) AS product_count FROM products";
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            if (resultSet.next()) {
+                return resultSet.getInt("product_count");
+            }
+        } catch (SQLException ignored) {
+        }
+        return 0;
+    }
+
+    public boolean productExists(int productId) {
+        return searchById(productId) != null;
+    }
+
+    public boolean recordPurchase(int productId, int quantity) {
+        if (quantity <= 0) {
+            return false;
+        }
+
+        String getProductSql = "SELECT * FROM products WHERE product_id = ?";
+        String updateQuantitySql = "UPDATE products SET quantity = ? WHERE product_id = ?";
+        String insertTransactionSql = "INSERT INTO transactions(transaction_id, product_id, product_name, transaction_type, quantity, unit_price, total_amount, transaction_date, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection connection = getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement getProductStatement = connection.prepareStatement(getProductSql);
+                 PreparedStatement updateQuantityStatement = connection.prepareStatement(updateQuantitySql);
+                 PreparedStatement insertTransactionStatement = connection.prepareStatement(insertTransactionSql)) {
+                getProductStatement.setInt(1, productId);
+                Product product;
+                try (ResultSet resultSet = getProductStatement.executeQuery()) {
+                    if (!resultSet.next()) {
+                        connection.rollback();
+                        return false;
+                    }
+                    product = mapProduct(resultSet);
+                }
+
+                int updatedQuantity = product.getQuantity() + quantity;
+                updateQuantityStatement.setInt(1, updatedQuantity);
+                updateQuantityStatement.setInt(2, productId);
+                updateQuantityStatement.executeUpdate();
+
+                int nextTransactionId = getNextId("transactions", "transaction_id", 1);
+                double unitPrice = product.getCostPrice();
+                long now = System.currentTimeMillis();
+
+                insertTransactionStatement.setInt(1, nextTransactionId);
+                insertTransactionStatement.setInt(2, productId);
+                insertTransactionStatement.setString(3, product.getProductName());
+                insertTransactionStatement.setString(4, "Purchase");
+                insertTransactionStatement.setInt(5, quantity);
+                insertTransactionStatement.setDouble(6, unitPrice);
+                insertTransactionStatement.setDouble(7, quantity * unitPrice);
+                insertTransactionStatement.setLong(8, now);
+                insertTransactionStatement.setString(9, "Stock purchased");
+                insertTransactionStatement.executeUpdate();
+
+                connection.commit();
+                return true;
+            } catch (SQLException e) {
+                connection.rollback();
+                return false;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException ignored) {
+            return false;
+        }
+    }
+
+    public boolean recordSales(int productId, int quantity) {
+        if (quantity <= 0) {
+            return false;
+        }
+
+        String getProductSql = "SELECT * FROM products WHERE product_id = ?";
+        String updateQuantitySql = "UPDATE products SET quantity = ? WHERE product_id = ?";
+        String insertTransactionSql = "INSERT INTO transactions(transaction_id, product_id, product_name, transaction_type, quantity, unit_price, total_amount, transaction_date, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection connection = getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement getProductStatement = connection.prepareStatement(getProductSql);
+                 PreparedStatement updateQuantityStatement = connection.prepareStatement(updateQuantitySql);
+                 PreparedStatement insertTransactionStatement = connection.prepareStatement(insertTransactionSql)) {
+                getProductStatement.setInt(1, productId);
+                Product product;
+                try (ResultSet resultSet = getProductStatement.executeQuery()) {
+                    if (!resultSet.next()) {
+                        connection.rollback();
+                        return false;
+                    }
+                    product = mapProduct(resultSet);
+                }
+
+                if (product.getQuantity() < quantity) {
+                    connection.rollback();
+                    return false;
+                }
+
+                int updatedQuantity = product.getQuantity() - quantity;
+                updateQuantityStatement.setInt(1, updatedQuantity);
+                updateQuantityStatement.setInt(2, productId);
+                updateQuantityStatement.executeUpdate();
+
+                int nextTransactionId = getNextId("transactions", "transaction_id", 1);
+                double unitPrice = product.getSellingPrice();
+                long now = System.currentTimeMillis();
+
+                insertTransactionStatement.setInt(1, nextTransactionId);
+                insertTransactionStatement.setInt(2, productId);
+                insertTransactionStatement.setString(3, product.getProductName());
+                insertTransactionStatement.setString(4, "Sales");
+                insertTransactionStatement.setInt(5, quantity);
+                insertTransactionStatement.setDouble(6, unitPrice);
+                insertTransactionStatement.setDouble(7, quantity * unitPrice);
+                insertTransactionStatement.setLong(8, now);
+                insertTransactionStatement.setString(9, "Stock sold");
+                insertTransactionStatement.executeUpdate();
+
+                connection.commit();
+                return true;
+            } catch (SQLException e) {
+                connection.rollback();
+                return false;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException ignored) {
+            return false;
+        }
+    }
+
+    public boolean updatePurchaseTransactionQuantity(int transactionId, int newQuantity) {
+        return updateTransactionQuantity(transactionId, newQuantity, "Purchase", "Stock purchased (edited)");
+    }
+
+    public boolean deletePurchaseTransaction(int transactionId) {
+        return deleteTransaction(transactionId, "Purchase");
+    }
+
+    public boolean updateSalesTransactionQuantity(int transactionId, int newQuantity) {
+        return updateTransactionQuantity(transactionId, newQuantity, "Sales", "Stock sold (edited)");
+    }
+
+    public boolean deleteSalesTransaction(int transactionId) {
+        return deleteTransaction(transactionId, "Sales");
+    }
+
+    private boolean updateTransactionQuantity(int transactionId, int newQuantity, String transactionType, String notes) {
+        if (newQuantity <= 0) {
+            return false;
+        }
+
+        String getTransactionSql = "SELECT * FROM transactions WHERE transaction_id = ? AND transaction_type = ?";
+        String getProductSql = "SELECT * FROM products WHERE product_id = ?";
+        String updateProductSql = "UPDATE products SET quantity = ? WHERE product_id = ?";
+        String updateTransactionSql = "UPDATE transactions SET quantity = ?, total_amount = ?, notes = ? WHERE transaction_id = ?";
+
+        try (Connection connection = getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement getTransactionStatement = connection.prepareStatement(getTransactionSql);
+                 PreparedStatement getProductStatement = connection.prepareStatement(getProductSql);
+                 PreparedStatement updateProductStatement = connection.prepareStatement(updateProductSql);
+                 PreparedStatement updateTransactionStatement = connection.prepareStatement(updateTransactionSql)) {
+
+                getTransactionStatement.setInt(1, transactionId);
+                getTransactionStatement.setString(2, transactionType);
+
+                Transaction transaction;
+                try (ResultSet transactionResult = getTransactionStatement.executeQuery()) {
+                    if (!transactionResult.next()) {
+                        connection.rollback();
+                        return false;
+                    }
+                    transaction = mapTransaction(transactionResult);
+                }
+
+                getProductStatement.setInt(1, transaction.getProductId());
+                Product product;
+                try (ResultSet productResult = getProductStatement.executeQuery()) {
+                    if (!productResult.next()) {
+                        connection.rollback();
+                        return false;
+                    }
+                    product = mapProduct(productResult);
+                }
+
+                int oldQuantity = transaction.getQuantity();
+                int updatedStock = "Purchase".equals(transactionType)
+                        ? product.getQuantity() + (newQuantity - oldQuantity)
+                        : product.getQuantity() + (oldQuantity - newQuantity);
+
+                if (updatedStock < 0) {
+                    connection.rollback();
+                    return false;
+                }
+
+                updateProductStatement.setInt(1, updatedStock);
+                updateProductStatement.setInt(2, product.getProductId());
+                updateProductStatement.executeUpdate();
+
+                updateTransactionStatement.setInt(1, newQuantity);
+                updateTransactionStatement.setDouble(2, newQuantity * transaction.getUnitPrice());
+                updateTransactionStatement.setString(3, notes);
+                updateTransactionStatement.setInt(4, transactionId);
+                updateTransactionStatement.executeUpdate();
+
+                connection.commit();
+                return true;
+            } catch (SQLException e) {
+                connection.rollback();
+                return false;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException ignored) {
+            return false;
+        }
+    }
+
+    private boolean deleteTransaction(int transactionId, String transactionType) {
+        String getTransactionSql = "SELECT * FROM transactions WHERE transaction_id = ? AND transaction_type = ?";
+        String getProductSql = "SELECT * FROM products WHERE product_id = ?";
+        String updateProductSql = "UPDATE products SET quantity = ? WHERE product_id = ?";
+        String deleteTransactionSql = "DELETE FROM transactions WHERE transaction_id = ?";
+
+        try (Connection connection = getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement getTransactionStatement = connection.prepareStatement(getTransactionSql);
+                 PreparedStatement getProductStatement = connection.prepareStatement(getProductSql);
+                 PreparedStatement updateProductStatement = connection.prepareStatement(updateProductSql);
+                 PreparedStatement deleteTransactionStatement = connection.prepareStatement(deleteTransactionSql)) {
+
+                getTransactionStatement.setInt(1, transactionId);
+                getTransactionStatement.setString(2, transactionType);
+
+                Transaction transaction;
+                try (ResultSet transactionResult = getTransactionStatement.executeQuery()) {
+                    if (!transactionResult.next()) {
+                        connection.rollback();
+                        return false;
+                    }
+                    transaction = mapTransaction(transactionResult);
+                }
+
+                getProductStatement.setInt(1, transaction.getProductId());
+                Product product;
+                try (ResultSet productResult = getProductStatement.executeQuery()) {
+                    if (!productResult.next()) {
+                        connection.rollback();
+                        return false;
+                    }
+                    product = mapProduct(productResult);
+                }
+
+                int updatedStock = "Purchase".equals(transactionType)
+                        ? product.getQuantity() - transaction.getQuantity()
+                        : product.getQuantity() + transaction.getQuantity();
+
+                if (updatedStock < 0) {
+                    connection.rollback();
+                    return false;
+                }
+
+                updateProductStatement.setInt(1, updatedStock);
+                updateProductStatement.setInt(2, product.getProductId());
+                updateProductStatement.executeUpdate();
+
+                deleteTransactionStatement.setInt(1, transactionId);
+                deleteTransactionStatement.executeUpdate();
+
+                connection.commit();
+                return true;
+            } catch (SQLException e) {
+                connection.rollback();
+                return false;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException ignored) {
+            return false;
+        }
+    }
+
+    public List<Transaction> getAllTransactions() {
+        List<Transaction> transactions = new ArrayList<>();
+        String sql = "SELECT * FROM transactions ORDER BY transaction_id";
+
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                transactions.add(mapTransaction(resultSet));
+            }
+        } catch (SQLException ignored) {
+        }
+
+        return transactions;
+    }
+
+    public List<Transaction> getProductTransactions(int productId) {
+        List<Transaction> transactions = new ArrayList<>();
+        String sql = "SELECT * FROM transactions WHERE product_id = ? ORDER BY transaction_id";
+
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, productId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    transactions.add(mapTransaction(resultSet));
+                }
+            }
+        } catch (SQLException ignored) {
+        }
+
+        return transactions;
+    }
+
+    public List<Transaction> getTransactionsByType(String type) {
+        List<Transaction> transactions = new ArrayList<>();
+        String sql = "SELECT * FROM transactions WHERE transaction_type = ? ORDER BY transaction_id";
+
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, type);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    transactions.add(mapTransaction(resultSet));
+                }
+            }
+        } catch (SQLException ignored) {
+        }
+
+        return transactions;
+    }
+
+    public int getTransactionCount() {
+        String sql = "SELECT COUNT(*) AS transaction_count FROM transactions";
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            if (resultSet.next()) {
+                return resultSet.getInt("transaction_count");
+            }
+        } catch (SQLException ignored) {
+        }
+        return 0;
+    }
+}
+
+
+======================================================================
+FILE: src/ui/AddProductDialog.java
+======================================================================
+package ui;
+
+import javax.swing.*;
+import java.awt.*;
+
+/**
+ * Add Product Dialog Window
+ * Provides a dedicated popup window for adding new products
+ */
+public class AddProductDialog extends JDialog {
+    private JTextField productNameField;
+    private JTextField categoryField;
+    private JTextField quantityField;
+    private JTextField costPriceField;
+    private JTextField sellingPriceField;
+    private JTextField supplierField;
+    private boolean confirmed = false;
+
+    public AddProductDialog(Frame parent) {
+        super(parent, "Add New Product", true);
+        initializeUI();
+    }
+
+    private void initializeUI() {
+        setSize(520, 430);
+        setLocationRelativeTo(getParent());
+        setResizable(false);
+
+        Font labelFont = new Font("Arial", Font.BOLD, 16);
+        Font fieldFont = new Font("Arial", Font.PLAIN, 16);
+
+        JPanel mainPanel = new JPanel(new GridLayout(7, 2, 12, 12));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        // Product Name
+        JLabel productNameLabel = new JLabel("Product Name:");
+        productNameLabel.setFont(labelFont);
+        mainPanel.add(productNameLabel);
+        productNameField = new JTextField();
+        productNameField.setFont(fieldFont);
+        productNameField.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusGained(java.awt.event.FocusEvent e) {
+                productNameField.setBackground(new Color(232, 245, 255));
+            }
+
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                productNameField.setBackground(Color.WHITE);
+            }
+        });
+        mainPanel.add(productNameField);
+
+        // Category
+        JLabel categoryLabel = new JLabel("Category:");
+        categoryLabel.setFont(labelFont);
+        mainPanel.add(categoryLabel);
+        categoryField = new JTextField();
+        categoryField.setFont(fieldFont);
+        mainPanel.add(categoryField);
+
+        // Quantity
+        JLabel quantityLabel = new JLabel("Quantity:");
+        quantityLabel.setFont(labelFont);
+        mainPanel.add(quantityLabel);
+        quantityField = new JTextField();
+        quantityField.setFont(fieldFont);
+        quantityField.addKeyListener(new java.awt.event.KeyListener() {
+            @Override
+            public void keyTyped(java.awt.event.KeyEvent e) {
+                if (!Character.isDigit(e.getKeyChar())) e.consume();
+            }
+            @Override
+            public void keyPressed(java.awt.event.KeyEvent e) {}
+            @Override
+            public void keyReleased(java.awt.event.KeyEvent e) {}
+        });
+        mainPanel.add(quantityField);
+
+        // Cost Price
+        JLabel costPriceLabel = new JLabel("Cost Price:");
+        costPriceLabel.setFont(labelFont);
+        mainPanel.add(costPriceLabel);
+        costPriceField = new JTextField();
+        costPriceField.setFont(fieldFont);
+        costPriceField.addKeyListener(new java.awt.event.KeyListener() {
+            @Override
+            public void keyTyped(java.awt.event.KeyEvent e) {
+                if (!Character.isDigit(e.getKeyChar()) && e.getKeyChar() != '.') e.consume();
+            }
+            @Override
+            public void keyPressed(java.awt.event.KeyEvent e) {}
+            @Override
+            public void keyReleased(java.awt.event.KeyEvent e) {}
+        });
+        mainPanel.add(costPriceField);
+
+        // Selling Price
+        JLabel sellingPriceLabel = new JLabel("Selling Price:");
+        sellingPriceLabel.setFont(labelFont);
+        mainPanel.add(sellingPriceLabel);
+        sellingPriceField = new JTextField();
+        sellingPriceField.setFont(fieldFont);
+        sellingPriceField.addKeyListener(new java.awt.event.KeyListener() {
+            @Override
+            public void keyTyped(java.awt.event.KeyEvent e) {
+                if (!Character.isDigit(e.getKeyChar()) && e.getKeyChar() != '.') e.consume();
+            }
+            @Override
+            public void keyPressed(java.awt.event.KeyEvent e) {}
+            @Override
+            public void keyReleased(java.awt.event.KeyEvent e) {}
+        });
+        mainPanel.add(sellingPriceField);
+
+        // Supplier
+        JLabel supplierLabel = new JLabel("Supplier:");
+        supplierLabel.setFont(labelFont);
+        mainPanel.add(supplierLabel);
+        supplierField = new JTextField();
+        supplierField.setFont(fieldFont);
+        mainPanel.add(supplierField);
+
+        // Button panel
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        JButton addButton = new JButton("Add");
+        JButton cancelButton = new JButton("Cancel");
+
+        addButton.setBackground(new Color(76, 175, 80));
+        addButton.setForeground(Color.WHITE);
+        addButton.setFont(new Font("Arial", Font.BOLD, 15));
+        addButton.setPreferredSize(new Dimension(120, 40));
+        addButton.addActionListener(e -> {
+            if (validateInput()) {
+                confirmed = true;
+                dispose();
+            }
+        });
+
+        cancelButton.setBackground(new Color(200, 200, 200));
+        cancelButton.setFont(new Font("Arial", Font.BOLD, 15));
+        cancelButton.setPreferredSize(new Dimension(120, 40));
+        cancelButton.addActionListener(e -> dispose());
+
+        buttonPanel.add(addButton);
+        buttonPanel.add(cancelButton);
+
+        setLayout(new BorderLayout(10, 10));
+        add(mainPanel, BorderLayout.CENTER);
+        add(buttonPanel, BorderLayout.SOUTH);
+    }
+
+    private boolean validateInput() {
+        if (productNameField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Product name cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (categoryField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Category cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (quantityField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Quantity cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (costPriceField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Cost price cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (sellingPriceField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Selling price cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (supplierField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Supplier cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        try {
+            int qty = Integer.parseInt(quantityField.getText());
+            double costPrice = Double.parseDouble(costPriceField.getText());
+            double sellingPrice = Double.parseDouble(sellingPriceField.getText());
+            if (qty < 0 || costPrice < 0 || sellingPrice < 0) {
+                JOptionPane.showMessageDialog(this, "Quantity and prices must be positive!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Invalid number format!", "Input Error", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+        return true;
+    }
+
+    public String getProductName() {
+        return productNameField.getText().trim();
+    }
+
+    public String getCategory() {
+        return categoryField.getText().trim();
+    }
+
+    public int getQuantity() {
+        return Integer.parseInt(quantityField.getText().trim());
+    }
+
+    public double getCostPrice() {
+        return Double.parseDouble(costPriceField.getText().trim());
+    }
+
+    public double getSellingPrice() {
+        return Double.parseDouble(sellingPriceField.getText().trim());
+    }
+
+    public double getPrice() {
+        return getSellingPrice();
+    }
+
+    public String getSupplier() {
+        return supplierField.getText().trim();
+    }
+
+    public boolean isConfirmed() {
+        return confirmed;
+    }
+}
+
+
+======================================================================
+FILE: src/ui/UpdateProductDialog.java
+======================================================================
+package ui;
+
+import model.Product;
+import javax.swing.*;
+import java.awt.*;
+
+/**
+ * Update Product Dialog Window
+ * Provides a dedicated popup window for updating existing products
+ */
+public class UpdateProductDialog extends JDialog {
+    private JTextField productIdField;
+    private JTextField productNameField;
+    private JTextField categoryField;
+    private JTextField quantityField;
+    private JTextField costPriceField;
+    private JTextField sellingPriceField;
+    private JTextField supplierField;
+    private boolean confirmed = false;
+
+    public UpdateProductDialog(Frame parent, Product product) {
+        super(parent, "Update Product", true);
+        initializeUI(product);
+    }
+
+    private void initializeUI(Product product) {
+        setSize(520, 470);
+        setLocationRelativeTo(getParent());
+        setResizable(false);
+
+        Font labelFont = new Font("Arial", Font.BOLD, 16);
+        Font fieldFont = new Font("Arial", Font.PLAIN, 16);
+
+        JPanel mainPanel = new JPanel(new GridLayout(8, 2, 12, 12));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        // Product ID (read-only)
+        JLabel productIdLabel = new JLabel("Product ID:");
+        productIdLabel.setFont(labelFont);
+        mainPanel.add(productIdLabel);
+        productIdField = new JTextField(String.valueOf(product.getProductId()));
+        productIdField.setFont(fieldFont);
+        productIdField.setEditable(false);
+        mainPanel.add(productIdField);
+
+        // Product Name
+        JLabel productNameLabel = new JLabel("Product Name:");
+        productNameLabel.setFont(labelFont);
+        mainPanel.add(productNameLabel);
+        productNameField = new JTextField(product.getProductName());
+        productNameField.setFont(fieldFont);
+        mainPanel.add(productNameField);
+
+        // Category
+        JLabel categoryLabel = new JLabel("Category:");
+        categoryLabel.setFont(labelFont);
+        mainPanel.add(categoryLabel);
+        categoryField = new JTextField(product.getCategory());
+        categoryField.setFont(fieldFont);
+        mainPanel.add(categoryField);
+
+        // Quantity
+        JLabel quantityLabel = new JLabel("Current Qty (Use Purchase/Sales):");
+        quantityLabel.setFont(labelFont);
+        mainPanel.add(quantityLabel);
+        quantityField = new JTextField(String.valueOf(product.getQuantity()));
+        quantityField.setFont(fieldFont);
+        quantityField.setEditable(false);
+        quantityField.setBackground(new Color(245, 245, 245));
+        mainPanel.add(quantityField);
+
+        // Cost Price
+        JLabel costPriceLabel = new JLabel("Cost Price:");
+        costPriceLabel.setFont(labelFont);
+        mainPanel.add(costPriceLabel);
+        costPriceField = new JTextField(String.valueOf(product.getCostPrice()));
+        costPriceField.setFont(fieldFont);
+        costPriceField.addKeyListener(new java.awt.event.KeyListener() {
+            @Override
+            public void keyTyped(java.awt.event.KeyEvent e) {
+                if (!Character.isDigit(e.getKeyChar()) && e.getKeyChar() != '.') e.consume();
+            }
+            @Override
+            public void keyPressed(java.awt.event.KeyEvent e) {}
+            @Override
+            public void keyReleased(java.awt.event.KeyEvent e) {}
+        });
+        mainPanel.add(costPriceField);
+
+        // Selling Price
+        JLabel sellingPriceLabel = new JLabel("Selling Price:");
+        sellingPriceLabel.setFont(labelFont);
+        mainPanel.add(sellingPriceLabel);
+        sellingPriceField = new JTextField(String.valueOf(product.getSellingPrice()));
+        sellingPriceField.setFont(fieldFont);
+        sellingPriceField.addKeyListener(new java.awt.event.KeyListener() {
+            @Override
+            public void keyTyped(java.awt.event.KeyEvent e) {
+                if (!Character.isDigit(e.getKeyChar()) && e.getKeyChar() != '.') e.consume();
+            }
+            @Override
+            public void keyPressed(java.awt.event.KeyEvent e) {}
+            @Override
+            public void keyReleased(java.awt.event.KeyEvent e) {}
+        });
+        mainPanel.add(sellingPriceField);
+
+        // Supplier
+        JLabel supplierLabel = new JLabel("Supplier:");
+        supplierLabel.setFont(labelFont);
+        mainPanel.add(supplierLabel);
+        supplierField = new JTextField(product.getSupplier());
+        supplierField.setFont(fieldFont);
+        mainPanel.add(supplierField);
+
+        // Button panel
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        JButton updateButton = new JButton("Update");
+        JButton cancelButton = new JButton("Cancel");
+
+        updateButton.setBackground(new Color(33, 150, 243));
+        updateButton.setForeground(Color.WHITE);
+        updateButton.setFont(new Font("Arial", Font.BOLD, 15));
+        updateButton.setPreferredSize(new Dimension(120, 40));
+        updateButton.addActionListener(e -> {
+            if (validateInput()) {
+                confirmed = true;
+                dispose();
+            }
+        });
+
+        cancelButton.setBackground(new Color(200, 200, 200));
+        cancelButton.setFont(new Font("Arial", Font.BOLD, 15));
+        cancelButton.setPreferredSize(new Dimension(120, 40));
+        cancelButton.addActionListener(e -> dispose());
+
+        buttonPanel.add(updateButton);
+        buttonPanel.add(cancelButton);
+
+        setLayout(new BorderLayout(10, 10));
+        add(mainPanel, BorderLayout.CENTER);
+        add(buttonPanel, BorderLayout.SOUTH);
+    }
+
+    private boolean validateInput() {
+        if (productNameField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Product name cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (categoryField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Category cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (quantityField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Quantity cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (costPriceField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Cost price cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (sellingPriceField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Selling price cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (supplierField.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Supplier cannot be empty!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        try {
+            int qty = Integer.parseInt(quantityField.getText());
+            double costPrice = Double.parseDouble(costPriceField.getText());
+            double sellingPrice = Double.parseDouble(sellingPriceField.getText());
+            if (qty < 0 || costPrice < 0 || sellingPrice < 0) {
+                JOptionPane.showMessageDialog(this, "Quantity and prices must be positive!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Invalid number format!", "Input Error", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+        return true;
+    }
+
+    public int getProductId() {
+        return Integer.parseInt(productIdField.getText());
+    }
+
+    public String getProductName() {
+        return productNameField.getText().trim();
+    }
+
+    public String getCategory() {
+        return categoryField.getText().trim();
+    }
+
+    public int getQuantity() {
+        return Integer.parseInt(quantityField.getText().trim());
+    }
+
+    public double getCostPrice() {
+        return Double.parseDouble(costPriceField.getText().trim());
+    }
+
+    public double getSellingPrice() {
+        return Double.parseDouble(sellingPriceField.getText().trim());
+    }
+
+    public double getPrice() {
+        return getSellingPrice();
+    }
+
+    public String getSupplier() {
+        return supplierField.getText().trim();
+    }
+
+    public boolean isConfirmed() {
+        return confirmed;
+    }
+}
+
+
+======================================================================
+FILE: src/ui/DeleteProductDialog.java
+======================================================================
+package ui;
+
+import javax.swing.*;
+import java.awt.*;
+
+/**
+ * Delete Product Dialog Window
+ * Provides a dedicated popup window for deleting products
+ */
+public class DeleteProductDialog extends JDialog {
+    private JLabel messageLabel;
+    private boolean confirmed = false;
+
+    public DeleteProductDialog(Frame parent, String productName, int productId) {
+        super(parent, "Delete Product", true);
+        initializeUI(productName, productId);
+    }
+
+    private void initializeUI(String productName, int productId) {
+        setSize(400, 200);
+        setLocationRelativeTo(getParent());
+        setResizable(false);
+
+        JPanel mainPanel = new JPanel(new BorderLayout(10, 20));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+
+        // Warning Icon and Message
+        JPanel messagePanel = new JPanel(new BorderLayout(10, 0));
+        JLabel iconLabel = new JLabel("⚠");
+        iconLabel.setFont(new Font("Arial", Font.BOLD, 40));
+        iconLabel.setForeground(new Color(255, 152, 0));
+
+        messageLabel = new JLabel("<html>Are you sure you want to delete:<br><b>" + productName + "</b> (ID: " + productId + ")?<br><br>This action cannot be undone.</html>");
+        messageLabel.setFont(new Font("Arial", Font.PLAIN, 12));
+
+        messagePanel.add(iconLabel, BorderLayout.WEST);
+        messagePanel.add(messageLabel, BorderLayout.CENTER);
+
+        // Button Panel
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        JButton deleteButton = new JButton("Delete");
+        JButton cancelButton = new JButton("Cancel");
+
+        deleteButton.setBackground(new Color(244, 67, 54));
+        deleteButton.setForeground(Color.WHITE);
+        deleteButton.setPreferredSize(new Dimension(100, 35));
+        deleteButton.addActionListener(e -> {
+            confirmed = true;
+            dispose();
+        });
+
+        cancelButton.setBackground(new Color(76, 175, 80));
+        cancelButton.setForeground(Color.WHITE);
+        cancelButton.setPreferredSize(new Dimension(100, 35));
+        cancelButton.addActionListener(e -> dispose());
+
+        buttonPanel.add(deleteButton);
+        buttonPanel.add(cancelButton);
+
+        mainPanel.add(messagePanel, BorderLayout.CENTER);
+        mainPanel.add(buttonPanel, BorderLayout.SOUTH);
+
+        setLayout(new BorderLayout());
+        add(mainPanel);
+    }
+
+    public boolean isConfirmed() {
+        return confirmed;
+    }
+}
+
+
+======================================================================
+FILE: src/ui/PurchaseSalesDialog.java
+======================================================================
+package ui;
+
+import model.Product;
+import javax.swing.*;
+import java.awt.*;
+
+/**
+ * Purchase/Sales Dialog Window
+ * Handles both purchase (increase stock) and sales (decrease stock) operations
+ */
+public class PurchaseSalesDialog extends JDialog {
+    private JLabel productInfoLabel;
+    private JLabel currentStockLabel;
+    private JSpinner quantitySpinner;
+    private String transactionType; // "Purchase" or "Sales"
+    private int quantity = 0;
+    private boolean confirmed = false;
+
+    public PurchaseSalesDialog(Frame parent, Product product, String type) {
+        super(parent, type + " - " + product.getProductName(), true);
+        this.transactionType = type;
+        initializeUI(product);
+    }
+
+    private void initializeUI(Product product) {
+        setSize(450, 300);
+        setLocationRelativeTo(getParent());
+        setResizable(false);
+
+        Color headerColor = transactionType.equals("Purchase") ? new Color(76, 175, 80) : new Color(244, 67, 54);
+
+        // Header Panel
+        JPanel headerPanel = new JPanel();
+        headerPanel.setBackground(headerColor);
+        headerPanel.setBorder(BorderFactory.createEmptyBorder(10, 15, 10, 15));
+        JLabel headerLabel = new JLabel(transactionType + " Transaction");
+        headerLabel.setFont(new Font("Arial", Font.BOLD, 16));
+        headerLabel.setForeground(Color.WHITE);
+        headerPanel.add(headerLabel);
+
+        // Product Info Panel
+        JPanel infoPanel = new JPanel(new GridLayout(4, 2, 10, 10));
+        infoPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+
+        infoPanel.add(new JLabel("Product ID:"));
+        infoPanel.add(new JLabel(String.valueOf(product.getProductId())));
+
+        infoPanel.add(new JLabel("Product Name:"));
+        productInfoLabel = new JLabel(product.getProductName());
+        productInfoLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        infoPanel.add(productInfoLabel);
+
+        infoPanel.add(new JLabel("Current Stock:"));
+        currentStockLabel = new JLabel(String.valueOf(product.getQuantity()) + " units");
+        currentStockLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        currentStockLabel.setForeground(product.getQuantity() > 10 ? new Color(76, 175, 80) : new Color(244, 67, 54));
+        infoPanel.add(currentStockLabel);
+
+        // Quantity Selection
+        JPanel quantityPanel = new JPanel(new GridLayout(2, 1, 5, 10));
+        quantityPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+
+        JLabel quantityLabel = new JLabel(transactionType + " Quantity:");
+        quantityLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        quantityPanel.add(quantityLabel);
+
+        SpinnerModel model = new SpinnerNumberModel(1, 1, 10000, 1);
+        quantitySpinner = new JSpinner(model);
+        quantitySpinner.setFont(new Font("Arial", Font.PLAIN, 14));
+        quantityPanel.add(quantitySpinner);
+
+        // Button Panel
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        JButton confirmButton = new JButton("Confirm " + transactionType);
+        JButton cancelButton = new JButton("Cancel");
+
+        confirmButton.setBackground(headerColor);
+        confirmButton.setForeground(Color.WHITE);
+        confirmButton.setPreferredSize(new Dimension(150, 35));
+        confirmButton.addActionListener(e -> {
+            quantity = (Integer) quantitySpinner.getValue();
+            if (transactionType.equals("Sales") && quantity > product.getQuantity()) {
+                JOptionPane.showMessageDialog(this, "Cannot sell more than available stock!", "Insufficient Stock", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            confirmed = true;
+            dispose();
+        });
+
+        cancelButton.setBackground(new Color(200, 200, 200));
+        cancelButton.setPreferredSize(new Dimension(100, 35));
+        cancelButton.addActionListener(e -> dispose());
+
+        buttonPanel.add(confirmButton);
+        buttonPanel.add(cancelButton);
+
+        // Main Layout
+        setLayout(new BorderLayout());
+        add(headerPanel, BorderLayout.NORTH);
+        add(infoPanel, BorderLayout.CENTER);
+        add(quantityPanel, BorderLayout.WEST);
+        add(buttonPanel, BorderLayout.SOUTH);
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public boolean isConfirmed() {
+        return confirmed;
+    }
+}
+
+
+======================================================================
+FILE: src/ui/InventoryManagementApp.java
+======================================================================
+package ui;
+
+import model.Product;
+import util.InventoryManager;
+
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
+import java.awt.*;
+import java.awt.event.*;
+import java.text.DecimalFormat;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Main Inventory Management System GUI Application
+ * Uses Java Swing with multiple event listeners and menu bar
+ */
+public class InventoryManagementApp extends JFrame {
+    private InventoryManager inventoryManager;
+
+    // GUI Components
+    private JTable productTable;
+    private DefaultTableModel tableModel;
+    private TableRowSorter<DefaultTableModel> sorter;
+
+    // Form Fields
+    private JTextField productIdField;
+    private JTextField productNameField;
+    private JTextField categoryField;
+    private JTextField quantityField;
+    private JTextField priceField;
+    private JTextField supplierField;
+    private JTextField searchField;
+
+    // Buttons
+    private JButton addButton;
+    private JButton updateButton;
+    private JButton deleteButton;
+    private JButton clearButton;
+    private JButton searchButton;
+
+    // Combo boxes
+    private JComboBox<String> sortComboBox;
+    private JComboBox<String> orderComboBox;
+
+    // Status label
+    private JLabel statusLabel;
+
+    // Decimal format for prices
+    private DecimalFormat decimalFormat = new DecimalFormat("0.00");
+
+    /**
+     * Constructor - Initialize the application
+     */
+    public InventoryManagementApp() {
+        inventoryManager = new InventoryManager();
+        initializeUI();
+        setupEventListeners();
+        loadTableData();
+        setVisible(true);
+    }
+
+    /**
+     * Initialize UI Components
+     */
+    private void initializeUI() {
+        // Frame settings
+        setTitle("Inventory Management System");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(1200, 700);
+        setLocationRelativeTo(null);
+        setResizable(true);
+
+        // Main panel
+        JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        // Create menu bar
+        createMenuBar();
+
+        // Create form panel
+        JPanel formPanel = createFormPanel();
+
+        // Create table panel
+        JPanel tablePanel = createTablePanel();
+
+        // Create button panel
+        JPanel buttonPanel = createButtonPanel();
+
+        // Create sorting panel
+        JPanel sortPanel = createSortPanel();
+
+        // Create status panel
+        JPanel statusPanel = createStatusPanel();
+
+        // Add components to main panel
+        mainPanel.add(formPanel, BorderLayout.NORTH);
+        mainPanel.add(buttonPanel, BorderLayout.WEST);
+        mainPanel.add(sortPanel, BorderLayout.CENTER);
+        mainPanel.add(tablePanel, BorderLayout.CENTER);
+        mainPanel.add(statusPanel, BorderLayout.SOUTH);
+
+        add(mainPanel);
+    }
+
+    /**
+     * Create Menu Bar
+     */
+    private void createMenuBar() {
+        JMenuBar menuBar = new JMenuBar();
+
+        // File Menu
+        JMenu fileMenu = new JMenu("File");
+        fileMenu.setMnemonic(KeyEvent.VK_F);
+
+        JMenuItem newItem = new JMenuItem("New", KeyEvent.VK_N);
+        newItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK));
+        newItem.addActionListener(e -> clearForm());
+
+        JMenuItem refreshItem = new JMenuItem("Refresh", KeyEvent.VK_R);
+        refreshItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK));
+        refreshItem.addActionListener(e -> loadTableData());
+
+        JMenuItem exitItem = new JMenuItem("Exit", KeyEvent.VK_X);
+        exitItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK));
+        exitItem.addActionListener(e -> exitApplication());
+
+        fileMenu.add(newItem);
+        fileMenu.add(refreshItem);
+        fileMenu.addSeparator();
+        fileMenu.add(exitItem);
+
+        // Edit Menu
+        JMenu editMenu = new JMenu("Edit");
+        editMenu.setMnemonic(KeyEvent.VK_E);
+
+        JMenuItem deleteAllItem = new JMenuItem("Clear All", KeyEvent.VK_C);
+        deleteAllItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, InputEvent.CTRL_DOWN_MASK));
+        deleteAllItem.addActionListener(e -> clearForm());
+
+        JMenuItem statsItem = new JMenuItem("Statistics", KeyEvent.VK_S);
+        statsItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK));
+        statsItem.addActionListener(e -> showStatistics());
+
+        editMenu.add(deleteAllItem);
+        editMenu.addSeparator();
+        editMenu.add(statsItem);
+
+        // Help Menu
+        JMenu helpMenu = new JMenu("Help");
+        helpMenu.setMnemonic(KeyEvent.VK_H);
+
+        JMenuItem aboutItem = new JMenuItem("About", KeyEvent.VK_A);
+        aboutItem.addActionListener(e -> showAbout());
+
+        JMenuItem helpContentItem = new JMenuItem("Help Contents", KeyEvent.VK_H);
+        helpContentItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0));
+        helpContentItem.addActionListener(e -> showHelpContent());
+
+        helpMenu.add(aboutItem);
+        helpMenu.addSeparator();
+        helpMenu.add(helpContentItem);
+
+        // Add menus to menu bar
+        menuBar.add(fileMenu);
+        menuBar.add(editMenu);
+        menuBar.add(helpMenu);
+
+        setJMenuBar(menuBar);
+    }
+
+    /**
+     * Create Form Panel for input fields
+     */
+    private JPanel createFormPanel() {
+        JPanel formPanel = new JPanel(new GridLayout(2, 6, 10, 10));
+        formPanel.setBorder(BorderFactory.createTitledBorder("Product Information"));
+
+        // Row 1: Product ID, Name, Category
+        formPanel.add(new JLabel("Product ID:"));
+        productIdField = new JTextField();
+        productIdField.setEditable(false);
+        formPanel.add(productIdField);
+
+        formPanel.add(new JLabel("Product Name:"));
+        productNameField = new JTextField();
+        formPanel.add(productNameField);
+
+        formPanel.add(new JLabel("Category:"));
+        categoryField = new JTextField();
+        formPanel.add(categoryField);
+
+        // Row 2: Quantity, Price, Supplier
+        formPanel.add(new JLabel("Quantity:"));
+        quantityField = new JTextField();
+        formPanel.add(quantityField);
+
+        formPanel.add(new JLabel("Price:"));
+        priceField = new JTextField();
+        formPanel.add(priceField);
+
+        formPanel.add(new JLabel("Supplier:"));
+        supplierField = new JTextField();
+        formPanel.add(supplierField);
+
+        return formPanel;
+    }
+
+    /**
+     * Create Button Panel
+     */
+    private JPanel createButtonPanel() {
+        JPanel buttonPanel = new JPanel(new GridLayout(5, 1, 5, 5));
+        buttonPanel.setBorder(BorderFactory.createTitledBorder("Actions"));
+        buttonPanel.setPreferredSize(new Dimension(100, 200));
+
+        addButton = new JButton("Add");
+        addButton.setBackground(new Color(76, 175, 80));
+        addButton.setForeground(Color.WHITE);
+        addButton.setFont(new Font("Arial", Font.BOLD, 12));
+
+        updateButton = new JButton("Update");
+        updateButton.setBackground(new Color(33, 150, 243));
+        updateButton.setForeground(Color.WHITE);
+        updateButton.setFont(new Font("Arial", Font.BOLD, 12));
+
+        deleteButton = new JButton("Delete");
+        deleteButton.setBackground(new Color(244, 67, 54));
+        deleteButton.setForeground(Color.WHITE);
+        deleteButton.setFont(new Font("Arial", Font.BOLD, 12));
+
+        clearButton = new JButton("Clear");
+        clearButton.setBackground(new Color(255, 152, 0));
+        clearButton.setForeground(Color.WHITE);
+        clearButton.setFont(new Font("Arial", Font.BOLD, 12));
+
+        searchButton = new JButton("Search");
+        searchButton.setBackground(new Color(156, 39, 176));
+        searchButton.setForeground(Color.WHITE);
+        searchButton.setFont(new Font("Arial", Font.BOLD, 12));
+
+        buttonPanel.add(addButton);
+        buttonPanel.add(updateButton);
+        buttonPanel.add(deleteButton);
+        buttonPanel.add(clearButton);
+        buttonPanel.add(searchButton);
+
+        return buttonPanel;
+    }
+
+    /**
+     * Create Sort Panel
+     */
+    private JPanel createSortPanel() {
+        JPanel sortPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+        sortPanel.setBorder(BorderFactory.createTitledBorder("Search & Sort"));
+
+        sortPanel.add(new JLabel("Search:"));
+        searchField = new JTextField(20);
+        sortPanel.add(searchField);
+
+        sortPanel.add(new JLabel("Sort By:"));
+        sortComboBox = new JComboBox<>(new String[]{"Name", "ID", "Price", "Quantity"});
+        sortPanel.add(sortComboBox);
+
+        sortPanel.add(new JLabel("Order:"));
+        orderComboBox = new JComboBox<>(new String[]{"Ascending", "Descending"});
+        sortPanel.add(orderComboBox);
+
+        return sortPanel;
+    }
+
+    /**
+     * Create Status Panel
+     */
+    private JPanel createStatusPanel() {
+        JPanel statusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        statusPanel.setBorder(BorderFactory.createEtchedBorder());
+
+        statusLabel = new JLabel("Ready | Total Products: " + inventoryManager.getProductCount());
+        statusLabel.setFont(new Font("Arial", Font.PLAIN, 12));
+        statusPanel.add(statusLabel);
+
+        return statusPanel;
+    }
+
+    /**
+     * Create Table Panel
+     */
+    private JPanel createTablePanel() {
+        JPanel tablePanel = new JPanel(new BorderLayout());
+        tablePanel.setBorder(BorderFactory.createTitledBorder("Inventory List"));
+
+        // Create table model
+        String[] columnNames = {"Product ID", "Name", "Category", "Quantity", "Price", "Supplier"};
+        tableModel = new DefaultTableModel(columnNames, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false; // Make table read-only
+            }
+        };
+
+        productTable = new JTable(tableModel);
+        productTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        productTable.setRowHeight(25);
+        productTable.getTableHeader().setFont(new Font("Arial", Font.BOLD, 12));
+
+        // Add table sorter
+        sorter = new TableRowSorter<>(tableModel);
+        productTable.setRowSorter(sorter);
+
+        JScrollPane scrollPane = new JScrollPane(productTable);
+        tablePanel.add(scrollPane, BorderLayout.CENTER);
+
+        return tablePanel;
+    }
+
+    /**
+     * Setup all Event Listeners
+     */
+    private void setupEventListeners() {
+        // ActionListener - Add Button
+        addButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                addProduct();
+            }
+        });
+
+        // ActionListener - Update Button
+        updateButton.addActionListener(e -> updateProduct());
+
+        // ActionListener - Delete Button
+        deleteButton.addActionListener(e -> deleteProduct());
+
+        // ActionListener - Clear Button
+        clearButton.addActionListener(e -> clearForm());
+
+        // ActionListener - Search Button
+        searchButton.addActionListener(e -> performSearch());
+
+        // KeyListener - Search Field (real-time search on key typing)
+        searchField.addKeyListener(new KeyListener() {
+            @Override
+            public void keyTyped(KeyEvent e) {
+                // Not used
+            }
+
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+                    performSearch();
+                }
+            }
+
+            @Override
+            public void keyReleased(KeyEvent e) {
+                // Real-time filtering as user types
+                String searchText = searchField.getText().trim();
+                if (searchText.isEmpty()) {
+                    loadTableData();
+                }
+            }
+        });
+
+        // MouseListener - Table row selection
+        productTable.addMouseListener(new MouseListener() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int selectedRow = productTable.getSelectedRow();
+                if (selectedRow >= 0) {
+                    populateFormFromTable(selectedRow);
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                // Not used
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                // Not used
+            }
+
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                // Not used
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                // Not used
+            }
+        });
+
+        // WindowListener - Handle frame events
+        addWindowListener(new WindowListener() {
+            @Override
+            public void windowOpened(WindowEvent e) {
+                statusLabel.setText("Application started | Total Products: " + inventoryManager.getProductCount());
+            }
+
+            @Override
+            public void windowClosing(WindowEvent e) {
+                exitApplication();
+            }
+
+            @Override
+            public void windowClosed(WindowEvent e) {
+                // Not used
+            }
+
+            @Override
+            public void windowIconified(WindowEvent e) {
+                // Not used
+            }
+
+            @Override
+            public void windowDeiconified(WindowEvent e) {
+                // Not used
+            }
+
+            @Override
+            public void windowActivated(WindowEvent e) {
+                // Not used
+            }
+
+            @Override
+            public void windowDeactivated(WindowEvent e) {
+                // Not used
+            }
+        });
+
+        // ItemListener - Sort ComboBox
+        sortComboBox.addItemListener(e -> {
+            if (e.getStateChange() == ItemEvent.SELECTED) {
+                performSort();
+            }
+        });
+
+        // ItemListener - Order ComboBox
+        orderComboBox.addItemListener(e -> {
+            if (e.getStateChange() == ItemEvent.SELECTED) {
+                performSort();
+            }
+        });
+
+        // FocusListener - Product Name field
+        productNameField.addFocusListener(new FocusListener() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                productNameField.setBackground(new Color(255, 250, 205));
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                productNameField.setBackground(Color.WHITE);
+            }
+        });
+
+        // DocumentListener - Real-time validation on quantity field
+        quantityField.addKeyListener(new KeyListener() {
+            @Override
+            public void keyTyped(KeyEvent e) {
+                char c = e.getKeyChar();
+                if (!Character.isDigit(c)) {
+                    e.consume();
+                }
+            }
+
+            @Override
+            public void keyPressed(KeyEvent e) {
+                // Not used
+            }
+
+            @Override
+            public void keyReleased(KeyEvent e) {
+                // Not used
+            }
+        });
+
+        // DocumentListener - Real-time validation on price field
+        priceField.addKeyListener(new KeyListener() {
+            @Override
+            public void keyTyped(KeyEvent e) {
+                char c = e.getKeyChar();
+                if (!Character.isDigit(c) && c != '.') {
+                    e.consume();
+                }
+            }
+
+            @Override
+            public void keyPressed(KeyEvent e) {
+                // Not used
+            }
+
+            @Override
+            public void keyReleased(KeyEvent e) {
+                // Not used
+            }
+        });
+    }
+
+    /**
+     * Add Product
+     */
+    private void addProduct() {
+        try {
+            String name = productNameField.getText().trim();
+            String category = categoryField.getText().trim();
+            String quantityStr = quantityField.getText().trim();
+            String priceStr = priceField.getText().trim();
+            String supplier = supplierField.getText().trim();
+
+            // Validation
+            if (name.isEmpty() || category.isEmpty() || quantityStr.isEmpty() || priceStr.isEmpty() || supplier.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please fill all fields!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            int quantity = Integer.parseInt(quantityStr);
+            double price = Double.parseDouble(priceStr);
+
+            if (quantity < 0 || price < 0) {
+                JOptionPane.showMessageDialog(this, "Quantity and Price must be positive numbers!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            if (inventoryManager.addProduct(name, category, quantity, price, supplier)) {
+                JOptionPane.showMessageDialog(this, "Product added successfully!", "Success", JOptionPane.INFORMATION_MESSAGE);
+                clearForm();
+                loadTableData();
+                updateStatusLabel();
+            } else {
+                JOptionPane.showMessageDialog(this, "Failed to add product!", "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Invalid input! Quantity must be integer, Price must be decimal.", "Input Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * Update Product
+     */
+    private void updateProduct() {
+        try {
+            String productIdStr = productIdField.getText().trim();
+            if (productIdStr.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please select a product to update!", "Selection Error", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            int productId = Integer.parseInt(productIdStr);
+            String name = productNameField.getText().trim();
+            String category = categoryField.getText().trim();
+            String quantityStr = quantityField.getText().trim();
+            String priceStr = priceField.getText().trim();
+            String supplier = supplierField.getText().trim();
+
+            // Validation
+            if (name.isEmpty() || category.isEmpty() || quantityStr.isEmpty() || priceStr.isEmpty() || supplier.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please fill all fields!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            int quantity = Integer.parseInt(quantityStr);
+            double price = Double.parseDouble(priceStr);
+
+            if (quantity < 0 || price < 0) {
+                JOptionPane.showMessageDialog(this, "Quantity and Price must be positive numbers!", "Validation Error", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            if (inventoryManager.updateProduct(productId, name, category, quantity, price, supplier)) {
+                JOptionPane.showMessageDialog(this, "Product updated successfully!", "Success", JOptionPane.INFORMATION_MESSAGE);
+                clearForm();
+                loadTableData();
+                updateStatusLabel();
+            } else {
+                JOptionPane.showMessageDialog(this, "Failed to update product!", "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Invalid input! Quantity must be integer, Price must be decimal.", "Input Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * Delete Product
+     */
+    private void deleteProduct() {
+        String productIdStr = productIdField.getText().trim();
+        if (productIdStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Please select a product to delete!", "Selection Error", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        try {
+            int productId = Integer.parseInt(productIdStr);
+            int confirm = JOptionPane.showConfirmDialog(this, "Are you sure you want to delete this product?", "Confirm Delete", JOptionPane.YES_NO_OPTION);
+
+            if (confirm == JOptionPane.YES_OPTION) {
+                if (inventoryManager.deleteProduct(productId)) {
+                    JOptionPane.showMessageDialog(this, "Product deleted successfully!", "Success", JOptionPane.INFORMATION_MESSAGE);
+                    clearForm();
+                    loadTableData();
+                    updateStatusLabel();
+                } else {
+                    JOptionPane.showMessageDialog(this, "Failed to delete product!", "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Invalid Product ID!", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * Clear Form
+     */
+    private void clearForm() {
+        productIdField.setText("");
+        productNameField.setText("");
+        categoryField.setText("");
+        quantityField.setText("");
+        priceField.setText("");
+        supplierField.setText("");
+        searchField.setText("");
+        productNameField.requestFocus();
+        loadTableData();
+    }
+
+    /**
+     * Perform Search
+     */
+    private void performSearch() {
+        String searchText = searchField.getText().trim();
+
+        if (searchText.isEmpty()) {
+            loadTableData();
+            return;
+        }
+
+        // Try searching by ID first
+        try {
+            int id = Integer.parseInt(searchText);
+            Product product = inventoryManager.searchById(id);
+            if (product != null) {
+                displaySearchResult(List.of(product));
+                return;
+            }
+        } catch (NumberFormatException e) {
+            // Not an ID, search by name
+        }
+
+        // Search by name
+        List<Product> results = inventoryManager.searchByName(searchText);
+        if (results.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No products found matching: " + searchText, "Search Result", JOptionPane.INFORMATION_MESSAGE);
+            loadTableData();
+        } else {
+            displaySearchResult(results);
+        }
+    }
+
+    /**
+     * Display search results in table
+     */
+    private void displaySearchResult(List<Product> products) {
+        tableModel.setRowCount(0);
+        for (Product product : products) {
+            Object[] row = {
+                    product.getProductId(),
+                    product.getProductName(),
+                    product.getCategory(),
+                    product.getQuantity(),
+                    decimalFormat.format(product.getPrice()),
+                    product.getSupplier()
+            };
+            tableModel.addRow(row);
+        }
+        statusLabel.setText("Search Results | Found: " + products.size() + " products");
+    }
+
+    /**
+     * Perform Sort
+     */
+    private void performSort() {
+        String sortBy = (String) sortComboBox.getSelectedItem();
+        boolean ascending = orderComboBox.getSelectedItem().equals("Ascending");
+
+        List<Product> sortedProducts = new ArrayList<>();
+
+        switch (sortBy) {
+            case "Name":
+                sortedProducts = inventoryManager.sortByName(ascending);
+                break;
+            case "ID":
+                sortedProducts = inventoryManager.sortById(ascending);
+                break;
+            case "Price":
+                sortedProducts = inventoryManager.sortByPrice(ascending);
+                break;
+            case "Quantity":
+                sortedProducts = inventoryManager.sortByName(ascending);
+                break;
+        }
+
+        tableModel.setRowCount(0);
+        for (Product product : sortedProducts) {
+            Object[] row = {
+                    product.getProductId(),
+                    product.getProductName(),
+                    product.getCategory(),
+                    product.getQuantity(),
+                    decimalFormat.format(product.getPrice()),
+                    product.getSupplier()
+            };
+            tableModel.addRow(row);
+        }
+
+        statusLabel.setText("Sorted by " + sortBy + " (" + (ascending ? "Ascending" : "Descending") + ")");
+    }
+
+    /**
+     * Load all products into table
+     */
+    private void loadTableData() {
+        tableModel.setRowCount(0);
+        List<Product> products = inventoryManager.getAllProducts();
+
+        for (Product product : products) {
+            Object[] row = {
+                    product.getProductId(),
+                    product.getProductName(),
+                    product.getCategory(),
+                    product.getQuantity(),
+                    decimalFormat.format(product.getPrice()),
+                    product.getSupplier()
+            };
+            tableModel.addRow(row);
+        }
+
+        sorter.setSortKeys(null);
+        updateStatusLabel();
+    }
+
+    /**
+     * Populate form from selected table row
+     */
+    private void populateFormFromTable(int selectedRow) {
+        int modelRow = productTable.convertRowIndexToModel(selectedRow);
+        productIdField.setText(tableModel.getValueAt(modelRow, 0).toString());
+        productNameField.setText(tableModel.getValueAt(modelRow, 1).toString());
+        categoryField.setText(tableModel.getValueAt(modelRow, 2).toString());
+        quantityField.setText(tableModel.getValueAt(modelRow, 3).toString());
+        priceField.setText(tableModel.getValueAt(modelRow, 4).toString());
+        supplierField.setText(tableModel.getValueAt(modelRow, 5).toString());
+    }
+
+    /**
+     * Update status label with current product count
+     */
+    private void updateStatusLabel() {
+        statusLabel.setText("Ready | Total Products: " + inventoryManager.getProductCount());
+    }
+
+    /**
+     * Exit Application
+     */
+    private void exitApplication() {
+        int confirm = JOptionPane.showConfirmDialog(this, "Are you sure you want to exit?", "Confirm Exit", JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION) {
+            System.exit(0);
+        }
+    }
+
+    /**
+     * Show About Dialog
+     */
+    private void showAbout() {
+        JOptionPane.showMessageDialog(this,
+                "Inventory Management System v1.0\n\n" +
+                        "A comprehensive inventory management solution\n" +
+                        "built with Java Swing.\n\n" +
+                        "© 2026 All Rights Reserved",
+                "About", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Show Help Content
+     */
+    private void showHelpContent() {
+        JOptionPane.showMessageDialog(this,
+                "HELP CONTENTS:\n\n" +
+                        "1. ADD: Fill the form and click Add button\n" +
+                        "2. UPDATE: Select a row and modify fields, then click Update\n" +
+                        "3. DELETE: Select a row and click Delete\n" +
+                        "4. SEARCH: Enter product name or ID in search field\n" +
+                        "5. SORT: Select sort criteria and order\n\n" +
+                        "Keyboard Shortcuts:\n" +
+                        "Ctrl+N - New/Clear\n" +
+                        "Ctrl+R - Refresh\n" +
+                        "Ctrl+Q - Exit\n" +
+                        "Ctrl+S - Statistics\n" +
+                        "F1 - Help",
+                "Help Contents", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Show Statistics
+     */
+    private void showStatistics() {
+        List<Product> products = inventoryManager.getAllProducts();
+        int totalProducts = products.size();
+        int totalQuantity = products.stream().mapToInt(Product::getQuantity).sum();
+        double totalValue = products.stream().mapToDouble(p -> p.getQuantity() * p.getPrice()).sum();
+
+        JOptionPane.showMessageDialog(this,
+                "INVENTORY STATISTICS:\n\n" +
+                        "Total Unique Products: " + totalProducts + "\n" +
+                        "Total Quantity in Stock: " + totalQuantity + "\n" +
+                        "Total Inventory Value: $" + decimalFormat.format(totalValue),
+                "Statistics", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Main method - Entry point
+     */
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                new InventoryManagementApp();
+            }
+        });
+    }
+}
+
+
+======================================================================
+FILE: src/ui/InventoryManagementAppV2.java
+======================================================================
+package ui;
+
+import model.Product;
+import model.Transaction;
+import util.InventoryManager;
+
+import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.MouseAdapter;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.text.DecimalFormat;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+public class InventoryManagementAppV2 extends JFrame {
+    private final InventoryManager inventoryManager;
+    private final DecimalFormat decimalFormat = new DecimalFormat("0.00");
+
+    private JTable inventoryTable;
+    private DefaultTableModel inventoryTableModel;
+    private JTextField searchField;
+    private JComboBox<String> sortByCombo;
+    private JComboBox<String> sortOrderCombo;
+    private JLabel inventoryStatusLabel;
+
+    private JComboBox<ProductComboItem> purchaseProductCombo;
+    private JSpinner purchaseQuantitySpinner;
+    private JLabel selectedStockLabel;
+    private JLabel selectedCostLabel;
+    private JLabel purchaseStatusLabel;
+    private JTable purchaseHistoryTable;
+    private DefaultTableModel purchaseHistoryTableModel;
+
+    private JComboBox<ProductComboItem> salesProductCombo;
+    private JSpinner salesQuantitySpinner;
+    private JLabel selectedSalesStockLabel;
+    private JLabel selectedSellingPriceLabel;
+    private JLabel salesStatusLabel;
+    private JTable salesHistoryTable;
+    private DefaultTableModel salesHistoryTableModel;
+
+    private static class ProductComboItem {
+        private final int productId;
+        private final String name;
+
+        private ProductComboItem(int productId, String name) {
+            this.productId = productId;
+            this.name = name;
+        }
+
+        @Override
+        public String toString() {
+            return productId + " - " + name;
+        }
+    }
+
+    public InventoryManagementAppV2() {
+        applyLargeUIFontDefaults();
+        this.inventoryManager = new InventoryManager();
+        initializeUI();
+        loadInventoryTable(inventoryManager.getAllProducts());
+        refreshTransactionPages();
+        setupListeners();
+        setVisible(true);
+    }
+
+    private void applyLargeUIFontDefaults() {
+        Font largeFont = new Font("Arial", Font.PLAIN, 16);
+        Font largeBoldFont = new Font("Arial", Font.BOLD, 16);
+
+        UIManager.put("Label.font", largeFont);
+        UIManager.put("Button.font", largeBoldFont);
+        UIManager.put("TextField.font", largeFont);
+        UIManager.put("ComboBox.font", largeFont);
+        UIManager.put("Spinner.font", largeFont);
+        UIManager.put("Table.font", largeFont);
+        UIManager.put("TableHeader.font", largeBoldFont);
+        UIManager.put("TabbedPane.font", largeBoldFont);
+        UIManager.put("Menu.font", largeBoldFont);
+        UIManager.put("MenuItem.font", largeFont);
+        UIManager.put("OptionPane.messageFont", largeFont);
+        UIManager.put("OptionPane.buttonFont", largeBoldFont);
+        UIManager.put("TitledBorder.font", largeBoldFont);
+    }
+
+    private void initializeUI() {
+        setTitle("Inventory Management System v2.0");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(1550, 920);
+        setLocationRelativeTo(null);
+
+        createMenuBar();
+
+        JTabbedPane tabbedPane = new JTabbedPane();
+        tabbedPane.addTab("Inventory Page", createInventoryPage());
+        tabbedPane.addTab("Purchase Page", createPurchasePage());
+        tabbedPane.addTab("Sales Page", createSalesPage());
+
+        add(tabbedPane, BorderLayout.CENTER);
+    }
+
+    private JPanel createInventoryPage() {
+        JPanel page = new JPanel(new BorderLayout(12, 12));
+        page.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+        JLabel titleLabel = new JLabel("Inventory Page - All Items", SwingConstants.LEFT);
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
+        page.add(titleLabel, BorderLayout.NORTH);
+
+        JPanel leftPanel = new JPanel(new BorderLayout(10, 10));
+        leftPanel.add(createInventoryControlsPanel(), BorderLayout.NORTH);
+        leftPanel.add(createInventoryActionsPanel(), BorderLayout.SOUTH);
+
+        page.add(leftPanel, BorderLayout.WEST);
+        page.add(createInventoryTablePanel(), BorderLayout.CENTER);
+        page.add(createInventoryStatusPanel(), BorderLayout.SOUTH);
+
+        return page;
+    }
+
+    private JPanel createInventoryControlsPanel() {
+        JPanel panel = new JPanel(new GridLayout(7, 1, 8, 8));
+        panel.setBorder(BorderFactory.createTitledBorder("Find Items"));
+        panel.setPreferredSize(new Dimension(320, 340));
+
+        panel.add(new JLabel("Search by Product Name or ID"));
+        searchField = new JTextField();
+        panel.add(searchField);
+
+        searchField.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                searchField.setBackground(new Color(232, 245, 255));
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                searchField.setBackground(Color.WHITE);
+            }
+        });
+
+        JButton searchButton = createActionButton("Search", new Color(63, 81, 181));
+        searchButton.addActionListener(e -> performInventorySearch(true));
+        panel.add(searchButton);
+
+        panel.add(new JLabel("Sort By"));
+        sortByCombo = new JComboBox<>(new String[]{"Name", "ID", "Price", "Quantity"});
+        panel.add(sortByCombo);
+
+        panel.add(new JLabel("Order"));
+        sortOrderCombo = new JComboBox<>(new String[]{"Ascending", "Descending"});
+        panel.add(sortOrderCombo);
+
+        return panel;
+    }
+
+    private JPanel createInventoryActionsPanel() {
+        JPanel panel = new JPanel(new GridLayout(4, 1, 8, 8));
+        panel.setBorder(BorderFactory.createTitledBorder("Inventory Actions"));
+
+        JButton addButton = createActionButton("Add Product", new Color(76, 175, 80));
+        JButton updateButton = createActionButton("Update Product", new Color(33, 150, 243));
+        JButton deleteButton = createActionButton("Delete Product", new Color(244, 67, 54));
+        JButton refreshButton = createActionButton("Refresh List", new Color(96, 125, 139));
+
+        addButton.addActionListener(e -> openAddProductPopup());
+        updateButton.addActionListener(e -> openUpdateProductPopup());
+        deleteButton.addActionListener(e -> deleteSelectedProduct());
+        refreshButton.addActionListener(e -> {
+            searchField.setText("");
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+        });
+
+        panel.add(addButton);
+        panel.add(updateButton);
+        panel.add(deleteButton);
+        panel.add(refreshButton);
+
+        return panel;
+    }
+
+    private JPanel createInventoryTablePanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createTitledBorder("All Inventory Items"));
+
+        String[] columns = {"Product ID", "Name", "Category", "Quantity", "Cost Price", "Selling Price", "Supplier"};
+        inventoryTableModel = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        inventoryTable = new JTable(inventoryTableModel);
+        inventoryTable.setRowHeight(34);
+        inventoryTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+        inventoryTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                int selectedRow = inventoryTable.getSelectedRow();
+                if (selectedRow >= 0) {
+                    int modelRow = inventoryTable.convertRowIndexToModel(selectedRow);
+                    inventoryStatusLabel.setText("Selected: " + inventoryTableModel.getValueAt(modelRow, 1));
+                }
+            }
+        });
+
+        panel.add(new JScrollPane(inventoryTable), BorderLayout.CENTER);
+        return panel;
+    }
+
+    private void setupListeners() {
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                performInventorySearch(false);
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                performInventorySearch(false);
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                performInventorySearch(false);
+            }
+        });
+
+        searchField.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+                    performInventorySearch(true);
+                }
+            }
+        });
+
+        sortByCombo.addItemListener(e -> applySort());
+        sortOrderCombo.addItemListener(e -> applySort());
+
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent e) {
+                inventoryStatusLabel.setText("Ready");
+            }
+
+            @Override
+            public void windowClosing(WindowEvent e) {
+                inventoryStatusLabel.setText("Closing...");
+            }
+        });
+    }
+
+    private void applySort() {
+        if (sortByCombo == null || sortOrderCombo == null) {
+            return;
+        }
+
+        String sortBy = (String) sortByCombo.getSelectedItem();
+        boolean ascending = "Ascending".equals(sortOrderCombo.getSelectedItem());
+        List<Product> sorted;
+
+        if ("ID".equals(sortBy)) {
+            sorted = inventoryManager.sortById(ascending);
+        } else if ("Price".equals(sortBy)) {
+            sorted = inventoryManager.sortByPrice(ascending);
+        } else if ("Quantity".equals(sortBy)) {
+            sorted = inventoryManager.sortByQuantity(ascending);
+        } else {
+            sorted = inventoryManager.sortByName(ascending);
+        }
+
+        loadInventoryTable(sorted);
+        inventoryStatusLabel.setText("Sorted by " + sortBy + " (" + (ascending ? "Ascending" : "Descending") + ")");
+    }
+
+    private JPanel createInventoryStatusPanel() {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        inventoryStatusLabel = new JLabel("Ready");
+        panel.add(inventoryStatusLabel);
+        return panel;
+    }
+
+    private JPanel createPurchasePage() {
+        JPanel page = new JPanel(new BorderLayout(12, 12));
+        page.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+        JLabel titleLabel = new JLabel("Purchase Page - Add / Edit / Delete Purchase", SwingConstants.LEFT);
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
+        page.add(titleLabel, BorderLayout.NORTH);
+
+        page.add(createPurchaseEntryPanel(), BorderLayout.WEST);
+        page.add(createPurchaseHistoryPanel(), BorderLayout.CENTER);
+        page.add(createPurchaseStatusPanel(), BorderLayout.SOUTH);
+
+        return page;
+    }
+
+    private JPanel createPurchaseEntryPanel() {
+        JPanel panel = new JPanel(new GridLayout(12, 1, 8, 8));
+        panel.setBorder(BorderFactory.createTitledBorder("Purchase Controls"));
+        panel.setPreferredSize(new Dimension(390, 520));
+
+        JLabel productLabel = new JLabel("Select Item:");
+        productLabel.setFont(new Font("Arial", Font.BOLD, 17));
+        panel.add(productLabel);
+
+        purchaseProductCombo = new JComboBox<>();
+        purchaseProductCombo.addActionListener(e -> updateSelectedPurchaseProductInfo());
+        panel.add(purchaseProductCombo);
+
+        JLabel currentStockTitle = new JLabel("Current Stock:");
+        currentStockTitle.setFont(new Font("Arial", Font.BOLD, 17));
+        panel.add(currentStockTitle);
+
+        selectedStockLabel = new JLabel("-");
+        panel.add(selectedStockLabel);
+
+        JLabel costPriceTitle = new JLabel("Cost Price:");
+        costPriceTitle.setFont(new Font("Arial", Font.BOLD, 17));
+        panel.add(costPriceTitle);
+
+        selectedCostLabel = new JLabel("-");
+        panel.add(selectedCostLabel);
+
+        JLabel quantityLabel = new JLabel("Purchase Quantity:");
+        quantityLabel.setFont(new Font("Arial", Font.BOLD, 17));
+        panel.add(quantityLabel);
+
+        purchaseQuantitySpinner = new JSpinner(new SpinnerNumberModel(1, 1, 100000, 1));
+        panel.add(purchaseQuantitySpinner);
+
+        JButton addPurchaseButton = createActionButton("Add Purchase", new Color(76, 175, 80));
+        addPurchaseButton.addActionListener(e -> addPurchaseForSelectedItem());
+        panel.add(addPurchaseButton);
+
+        JButton editPurchaseButton = createActionButton("Edit Selected Purchase", new Color(33, 150, 243));
+        editPurchaseButton.addActionListener(e -> editSelectedPurchaseTransaction());
+        panel.add(editPurchaseButton);
+
+        JButton deletePurchaseButton = createActionButton("Delete Selected Purchase", new Color(244, 67, 54));
+        deletePurchaseButton.addActionListener(e -> deleteSelectedPurchaseTransaction());
+        panel.add(deletePurchaseButton);
+
+        return panel;
+    }
+
+    private JPanel createPurchaseHistoryPanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createTitledBorder("Purchase History"));
+
+        String[] columns = {"Transaction ID", "Product", "Quantity", "Cost Price", "Total", "Date"};
+        purchaseHistoryTableModel = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        purchaseHistoryTable = new JTable(purchaseHistoryTableModel);
+        purchaseHistoryTable.setRowHeight(34);
+
+        panel.add(new JScrollPane(purchaseHistoryTable), BorderLayout.CENTER);
+        return panel;
+    }
+
+    private JPanel createPurchaseStatusPanel() {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        purchaseStatusLabel = new JLabel("Ready");
+        panel.add(purchaseStatusLabel);
+        return panel;
+    }
+
+    private JPanel createSalesPage() {
+        JPanel page = new JPanel(new BorderLayout(12, 12));
+        page.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+        JLabel titleLabel = new JLabel("Sales Page - Select Item and Add Sales", SwingConstants.LEFT);
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
+        page.add(titleLabel, BorderLayout.NORTH);
+
+        page.add(createSalesEntryPanel(), BorderLayout.WEST);
+        page.add(createSalesHistoryPanel(), BorderLayout.CENTER);
+        page.add(createSalesStatusPanel(), BorderLayout.SOUTH);
+
+        return page;
+    }
+
+    private JPanel createSalesEntryPanel() {
+        JPanel panel = new JPanel(new GridLayout(12, 1, 8, 8));
+        panel.setBorder(BorderFactory.createTitledBorder("Add Sales"));
+        panel.setPreferredSize(new Dimension(390, 520));
+
+        JLabel productLabel = new JLabel("Select Item:");
+        productLabel.setFont(new Font("Arial", Font.BOLD, 17));
+        panel.add(productLabel);
+
+        salesProductCombo = new JComboBox<>();
+        salesProductCombo.addActionListener(e -> updateSelectedSalesProductInfo());
+        panel.add(salesProductCombo);
+
+        JLabel currentStockTitle = new JLabel("Current Stock:");
+        currentStockTitle.setFont(new Font("Arial", Font.BOLD, 17));
+        panel.add(currentStockTitle);
+
+        selectedSalesStockLabel = new JLabel("-");
+        panel.add(selectedSalesStockLabel);
+
+        JLabel sellingPriceTitle = new JLabel("Selling Price:");
+        sellingPriceTitle.setFont(new Font("Arial", Font.BOLD, 17));
+        panel.add(sellingPriceTitle);
+
+        selectedSellingPriceLabel = new JLabel("-");
+        panel.add(selectedSellingPriceLabel);
+
+        JLabel quantityLabel = new JLabel("Sales Quantity:");
+        quantityLabel.setFont(new Font("Arial", Font.BOLD, 17));
+        panel.add(quantityLabel);
+
+        salesQuantitySpinner = new JSpinner(new SpinnerNumberModel(1, 1, 100000, 1));
+        panel.add(salesQuantitySpinner);
+
+        JButton addSalesButton = createActionButton("Add Sales", new Color(255, 152, 0));
+        addSalesButton.addActionListener(e -> addSalesForSelectedItem());
+        panel.add(addSalesButton);
+
+        JButton editSalesButton = createActionButton("Edit Selected Sales", new Color(33, 150, 243));
+        editSalesButton.addActionListener(e -> editSelectedSalesTransaction());
+        panel.add(editSalesButton);
+
+        JButton deleteSalesButton = createActionButton("Delete Selected Sales", new Color(244, 67, 54));
+        deleteSalesButton.addActionListener(e -> deleteSelectedSalesTransaction());
+        panel.add(deleteSalesButton);
+
+        return panel;
+    }
+
+    private JPanel createSalesHistoryPanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createTitledBorder("Sales History"));
+
+        String[] columns = {"Transaction ID", "Product", "Quantity", "Selling Price", "Total", "Date"};
+        salesHistoryTableModel = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        salesHistoryTable = new JTable(salesHistoryTableModel);
+        salesHistoryTable.setRowHeight(34);
+
+        panel.add(new JScrollPane(salesHistoryTable), BorderLayout.CENTER);
+        return panel;
+    }
+
+    private JPanel createSalesStatusPanel() {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        salesStatusLabel = new JLabel("Ready");
+        panel.add(salesStatusLabel);
+        return panel;
+    }
+
+    private JButton createActionButton(String text, Color color) {
+        JButton button = new JButton(text);
+        button.setFont(new Font("Arial", Font.BOLD, 16));
+        button.setBackground(color);
+        button.setForeground(Color.WHITE);
+        button.setFocusPainted(false);
+        button.setPreferredSize(new Dimension(250, 42));
+        return button;
+    }
+
+    private void loadInventoryTable(List<Product> products) {
+        inventoryTableModel.setRowCount(0);
+        for (Product product : products) {
+            Object[] row = {
+                    product.getProductId(),
+                    product.getProductName(),
+                    product.getCategory(),
+                    product.getQuantity(),
+                    "$" + decimalFormat.format(product.getCostPrice()),
+                    "$" + decimalFormat.format(product.getSellingPrice()),
+                    product.getSupplier()
+            };
+            inventoryTableModel.addRow(row);
+        }
+        inventoryStatusLabel.setText("Total Items: " + products.size());
+    }
+
+    private void performInventorySearch(boolean showNotFoundDialog) {
+        String searchText = searchField.getText().trim();
+        if (searchText.isEmpty()) {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            inventoryStatusLabel.setText("Showing all items");
+            return;
+        }
+
+        try {
+            int productId = Integer.parseInt(searchText);
+            Product product = inventoryManager.searchById(productId);
+            if (product != null) {
+                loadInventoryTable(java.util.Collections.singletonList(product));
+                inventoryStatusLabel.setText("Found 1 item for ID: " + searchText);
+            } else {
+                inventoryTableModel.setRowCount(0);
+                inventoryStatusLabel.setText("No item found for ID: " + searchText);
+                if (showNotFoundDialog) {
+                    JOptionPane.showMessageDialog(this, "No item found for ID: " + searchText, "Search", JOptionPane.INFORMATION_MESSAGE);
+                }
+            }
+            return;
+        } catch (NumberFormatException ignored) {
+        }
+
+        List<Product> products = inventoryManager.searchByName(searchText);
+        if (products.isEmpty()) {
+            products = findFuzzyMatches(searchText);
+            if (products.isEmpty()) {
+                inventoryTableModel.setRowCount(0);
+                inventoryStatusLabel.setText("No item found for: " + searchText);
+                if (showNotFoundDialog) {
+                    JOptionPane.showMessageDialog(this, "No item found for: " + searchText, "Search", JOptionPane.INFORMATION_MESSAGE);
+                }
+                return;
+            }
+            loadInventoryTable(products);
+            inventoryStatusLabel.setText("Fuzzy match: " + products.size() + " item(s) for: " + searchText);
+            return;
+        }
+        loadInventoryTable(products);
+        inventoryStatusLabel.setText("Found " + products.size() + " item(s) for: " + searchText);
+    }
+
+    private List<Product> findFuzzyMatches(String query) {
+        String normalizedQuery = normalizeForSearch(query);
+        if (normalizedQuery.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        List<ScoredProduct> scoredProducts = new ArrayList<>();
+
+        for (Product product : inventoryManager.getAllProducts()) {
+            String normalizedName = normalizeForSearch(product.getProductName());
+            int score = fuzzyMatchScore(normalizedQuery, normalizedName);
+            if (score >= 0) {
+                scoredProducts.add(new ScoredProduct(product, score));
+            }
+        }
+
+        scoredProducts.sort(Comparator
+                .comparingInt((ScoredProduct scoredProduct) -> scoredProduct.score)
+                .thenComparing(scoredProduct -> scoredProduct.product.getProductName(), String.CASE_INSENSITIVE_ORDER));
+
+        List<Product> results = new ArrayList<>();
+        for (ScoredProduct scoredProduct : scoredProducts) {
+            results.add(scoredProduct.product);
+        }
+        return results;
+    }
+
+    private int fuzzyMatchScore(String query, String normalizedName) {
+        if (normalizedName.contains(query)) {
+            return 0;
+        }
+
+        String[] tokens = normalizedName.split("\\s+");
+        for (String token : tokens) {
+            if (!token.isEmpty() && token.startsWith(query)) {
+                return 1;
+            }
+        }
+
+        if (isOrderedLettersMatch(query, normalizedName)) {
+            return 2;
+        }
+        return -1;
+    }
+
+    private boolean isOrderedLettersMatch(String query, String target) {
+        int queryIndex = 0;
+        for (int targetIndex = 0; targetIndex < target.length() && queryIndex < query.length(); targetIndex++) {
+            if (query.charAt(queryIndex) == target.charAt(targetIndex)) {
+                queryIndex++;
+            }
+        }
+        return queryIndex == query.length();
+    }
+
+    private String normalizeForSearch(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").trim().replaceAll("\\s+", " ");
+    }
+
+    private static class ScoredProduct {
+        private final Product product;
+        private final int score;
+
+        private ScoredProduct(Product product, int score) {
+            this.product = product;
+            this.score = score;
+        }
+    }
+
+    private void openAddProductPopup() {
+        AddProductDialog dialog = new AddProductDialog(this);
+        dialog.setVisible(true);
+        if (!dialog.isConfirmed()) {
+            return;
+        }
+
+        boolean added = inventoryManager.addProduct(
+                dialog.getProductName(),
+                dialog.getCategory(),
+                dialog.getQuantity(),
+                dialog.getCostPrice(),
+                dialog.getSellingPrice(),
+                dialog.getSupplier()
+        );
+
+        if (added) {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+            JOptionPane.showMessageDialog(this, "Product added successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to add product. Please verify inputs.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void openUpdateProductPopup() {
+        int selectedRow = inventoryTable.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this, "Please select an item to update.", "Selection Required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int modelRow = inventoryTable.convertRowIndexToModel(selectedRow);
+        int productId = (Integer) inventoryTableModel.getValueAt(modelRow, 0);
+        Product selectedProduct = inventoryManager.searchById(productId);
+        if (selectedProduct == null) {
+            JOptionPane.showMessageDialog(this, "Selected item not found.", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        UpdateProductDialog dialog = new UpdateProductDialog(this, selectedProduct);
+        dialog.setVisible(true);
+        if (!dialog.isConfirmed()) {
+            return;
+        }
+
+        boolean updated = inventoryManager.updateProduct(
+                dialog.getProductId(),
+                dialog.getProductName(),
+                dialog.getCategory(),
+                dialog.getQuantity(),
+                dialog.getCostPrice(),
+                dialog.getSellingPrice(),
+                dialog.getSupplier()
+        );
+
+        if (updated) {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+            JOptionPane.showMessageDialog(this, "Product updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to update product.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void deleteSelectedProduct() {
+        int selectedRow = inventoryTable.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this, "Please select an item to delete.", "Selection Required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int modelRow = inventoryTable.convertRowIndexToModel(selectedRow);
+        int productId = (Integer) inventoryTableModel.getValueAt(modelRow, 0);
+        String productName = inventoryTableModel.getValueAt(modelRow, 1).toString();
+
+        DeleteProductDialog dialog = new DeleteProductDialog(this, productName, productId);
+        dialog.setVisible(true);
+        if (!dialog.isConfirmed()) {
+            return;
+        }
+
+        if (inventoryManager.deleteProduct(productId)) {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+            JOptionPane.showMessageDialog(this, "Product deleted successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to delete product.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void refreshTransactionPages() {
+        List<Product> products = inventoryManager.getAllProducts();
+
+        purchaseProductCombo.removeAllItems();
+        salesProductCombo.removeAllItems();
+        for (Product product : products) {
+            purchaseProductCombo.addItem(new ProductComboItem(product.getProductId(), product.getProductName()));
+            salesProductCombo.addItem(new ProductComboItem(product.getProductId(), product.getProductName()));
+        }
+
+        updateSelectedPurchaseProductInfo();
+        updateSelectedSalesProductInfo();
+        loadPurchaseHistory();
+        loadSalesHistory();
+    }
+
+    private void updateSelectedPurchaseProductInfo() {
+        ProductComboItem selectedItem = (ProductComboItem) purchaseProductCombo.getSelectedItem();
+        if (selectedItem == null) {
+            selectedStockLabel.setText("-");
+            selectedCostLabel.setText("-");
+            return;
+        }
+
+        Product product = inventoryManager.searchById(selectedItem.productId);
+        if (product == null) {
+            selectedStockLabel.setText("-");
+            selectedCostLabel.setText("-");
+            return;
+        }
+
+        selectedStockLabel.setText(product.getQuantity() + " units");
+        selectedCostLabel.setText("$" + decimalFormat.format(product.getCostPrice()));
+    }
+
+    private void addPurchaseForSelectedItem() {
+        ProductComboItem selectedItem = (ProductComboItem) purchaseProductCombo.getSelectedItem();
+        if (selectedItem == null) {
+            JOptionPane.showMessageDialog(this, "Please select an item first.", "Selection Required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int quantity = (Integer) purchaseQuantitySpinner.getValue();
+        if (inventoryManager.recordPurchase(selectedItem.productId, quantity)) {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+            purchaseStatusLabel.setText("Purchase added: +" + quantity + " units for item " + selectedItem.productId);
+            JOptionPane.showMessageDialog(this, "Purchase added successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to add purchase.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void editSelectedPurchaseTransaction() {
+        int selectedRow = purchaseHistoryTable.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this, "Select a purchase row to edit.", "Selection Required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int transactionId = (Integer) purchaseHistoryTableModel.getValueAt(selectedRow, 0);
+        int currentQuantity = (Integer) purchaseHistoryTableModel.getValueAt(selectedRow, 2);
+
+        String input = JOptionPane.showInputDialog(this, "Enter new purchase quantity:", currentQuantity);
+        if (input == null) {
+            return;
+        }
+
+        int newQuantity;
+        try {
+            newQuantity = Integer.parseInt(input.trim());
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Invalid quantity number.", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        if (newQuantity <= 0) {
+            JOptionPane.showMessageDialog(this, "Quantity must be greater than 0.", "Validation", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        if (inventoryManager.updatePurchaseTransactionQuantity(transactionId, newQuantity)) {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+            JOptionPane.showMessageDialog(this, "Purchase updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to update purchase transaction.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void deleteSelectedPurchaseTransaction() {
+        int selectedRow = purchaseHistoryTable.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this, "Select a purchase row to delete.", "Selection Required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int transactionId = (Integer) purchaseHistoryTableModel.getValueAt(selectedRow, 0);
+        int confirm = JOptionPane.showConfirmDialog(this, "Delete selected purchase transaction?", "Confirm Delete", JOptionPane.YES_NO_OPTION);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        if (inventoryManager.deletePurchaseTransaction(transactionId)) {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+            JOptionPane.showMessageDialog(this, "Purchase deleted successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to delete purchase transaction.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void loadPurchaseHistory() {
+        purchaseHistoryTableModel.setRowCount(0);
+        List<Transaction> purchases = inventoryManager.getTransactionsByType("Purchase");
+        purchases.sort((a, b) -> b.getTransactionDate().compareTo(a.getTransactionDate()));
+
+        for (Transaction purchase : purchases) {
+            Object[] row = {
+                    purchase.getTransactionId(),
+                    purchase.getProductName(),
+                    purchase.getQuantity(),
+                    "$" + decimalFormat.format(purchase.getUnitPrice()),
+                    "$" + decimalFormat.format(purchase.getTotalAmount()),
+                    purchase.getTransactionDateFormatted()
+            };
+            purchaseHistoryTableModel.addRow(row);
+        }
+
+        purchaseStatusLabel.setText("Total Purchases: " + purchases.size());
+    }
+
+    private void updateSelectedSalesProductInfo() {
+        ProductComboItem selectedItem = (ProductComboItem) salesProductCombo.getSelectedItem();
+        if (selectedItem == null) {
+            selectedSalesStockLabel.setText("-");
+            selectedSellingPriceLabel.setText("-");
+            return;
+        }
+
+        Product product = inventoryManager.searchById(selectedItem.productId);
+        if (product == null) {
+            selectedSalesStockLabel.setText("-");
+            selectedSellingPriceLabel.setText("-");
+            return;
+        }
+
+        selectedSalesStockLabel.setText(product.getQuantity() + " units");
+        selectedSellingPriceLabel.setText("$" + decimalFormat.format(product.getSellingPrice()));
+    }
+
+    private void addSalesForSelectedItem() {
+        ProductComboItem selectedItem = (ProductComboItem) salesProductCombo.getSelectedItem();
+        if (selectedItem == null) {
+            JOptionPane.showMessageDialog(this, "Please select an item first.", "Selection Required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int quantity = (Integer) salesQuantitySpinner.getValue();
+        if (inventoryManager.recordSales(selectedItem.productId, quantity)) {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+            salesStatusLabel.setText("Sales added: -" + quantity + " units for item " + selectedItem.productId);
+            JOptionPane.showMessageDialog(this, "Sales added successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to add sales. Check available stock.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void editSelectedSalesTransaction() {
+        int selectedRow = salesHistoryTable.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this, "Select a sales row to edit.", "Selection Required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int transactionId = (Integer) salesHistoryTableModel.getValueAt(selectedRow, 0);
+        int currentQuantity = (Integer) salesHistoryTableModel.getValueAt(selectedRow, 2);
+
+        String input = JOptionPane.showInputDialog(this, "Enter new sales quantity:", currentQuantity);
+        if (input == null) {
+            return;
+        }
+
+        int newQuantity;
+        try {
+            newQuantity = Integer.parseInt(input.trim());
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Invalid quantity number.", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        if (newQuantity <= 0) {
+            JOptionPane.showMessageDialog(this, "Quantity must be greater than 0.", "Validation", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        if (inventoryManager.updateSalesTransactionQuantity(transactionId, newQuantity)) {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+            JOptionPane.showMessageDialog(this, "Sales updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to update sales transaction.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void deleteSelectedSalesTransaction() {
+        int selectedRow = salesHistoryTable.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this, "Select a sales row to delete.", "Selection Required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int transactionId = (Integer) salesHistoryTableModel.getValueAt(selectedRow, 0);
+        int confirm = JOptionPane.showConfirmDialog(this, "Delete selected sales transaction?", "Confirm Delete", JOptionPane.YES_NO_OPTION);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        if (inventoryManager.deleteSalesTransaction(transactionId)) {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+            JOptionPane.showMessageDialog(this, "Sales deleted successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+        } else {
+            JOptionPane.showMessageDialog(this, "Failed to delete sales transaction.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void loadSalesHistory() {
+        salesHistoryTableModel.setRowCount(0);
+        List<Transaction> sales = inventoryManager.getTransactionsByType("Sales");
+        sales.sort((a, b) -> b.getTransactionDate().compareTo(a.getTransactionDate()));
+
+        for (Transaction sale : sales) {
+            Object[] row = {
+                    sale.getTransactionId(),
+                    sale.getProductName(),
+                    sale.getQuantity(),
+                    "$" + decimalFormat.format(sale.getUnitPrice()),
+                    "$" + decimalFormat.format(sale.getTotalAmount()),
+                    sale.getTransactionDateFormatted()
+            };
+            salesHistoryTableModel.addRow(row);
+        }
+
+        salesStatusLabel.setText("Total Sales: " + sales.size());
+    }
+
+    private void createMenuBar() {
+        JMenuBar menuBar = new JMenuBar();
+
+        JMenu fileMenu = new JMenu("File");
+        fileMenu.setMnemonic(KeyEvent.VK_F);
+        JMenuItem newItem = new JMenuItem("New");
+        newItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK));
+        newItem.addActionListener(e -> openAddProductPopup());
+
+        JMenuItem refreshItem = new JMenuItem("Refresh");
+        refreshItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK));
+        refreshItem.addActionListener(e -> {
+            loadInventoryTable(inventoryManager.getAllProducts());
+            refreshTransactionPages();
+        });
+
+        JMenuItem exitItem = new JMenuItem("Exit");
+        exitItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK));
+        exitItem.addActionListener(e -> System.exit(0));
+
+        fileMenu.add(newItem);
+        fileMenu.add(refreshItem);
+        fileMenu.addSeparator();
+        fileMenu.add(exitItem);
+
+        JMenu editMenu = new JMenu("Edit");
+        editMenu.setMnemonic(KeyEvent.VK_E);
+
+        JMenuItem clearAllItem = new JMenuItem("Clear All");
+        clearAllItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, InputEvent.CTRL_DOWN_MASK));
+        clearAllItem.addActionListener(e -> clearAllViewState());
+
+        JMenuItem statisticsItem = new JMenuItem("Statistics");
+        statisticsItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK));
+        statisticsItem.addActionListener(e -> showStatistics());
+
+        editMenu.add(clearAllItem);
+        editMenu.add(statisticsItem);
+
+        JMenu helpMenu = new JMenu("Help");
+        helpMenu.setMnemonic(KeyEvent.VK_H);
+        JMenuItem aboutItem = new JMenuItem("About");
+        aboutItem.addActionListener(e -> JOptionPane.showMessageDialog(
+                this,
+                "Inventory Management System v2.0\n\nInventory Page: manage products.\nPurchase Page: add/edit/delete purchases.\nSales Page: add/edit/delete sales.",
+                "About",
+                JOptionPane.INFORMATION_MESSAGE
+        ));
+
+        JMenuItem helpContentsItem = new JMenuItem("Help Contents");
+        helpContentsItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0));
+        helpContentsItem.addActionListener(e -> JOptionPane.showMessageDialog(
+            this,
+            "HELP\n\n" +
+                "- Search by ID/Name\n" +
+                "- Sort by Name/ID/Price/Quantity\n" +
+                "- Use Purchase/Sales pages for stock changes\n" +
+                "- Ctrl+N New, Ctrl+R Refresh, Ctrl+Q Exit, Ctrl+S Statistics",
+            "Help Contents",
+            JOptionPane.INFORMATION_MESSAGE
+        ));
+
+        helpMenu.add(aboutItem);
+        helpMenu.addSeparator();
+        helpMenu.add(helpContentsItem);
+
+        menuBar.add(fileMenu);
+        menuBar.add(editMenu);
+        menuBar.add(helpMenu);
+        setJMenuBar(menuBar);
+    }
+
+        private void clearAllViewState() {
+        searchField.setText("");
+        inventoryTable.clearSelection();
+        loadInventoryTable(inventoryManager.getAllProducts());
+        refreshTransactionPages();
+        inventoryStatusLabel.setText("Cleared");
+        }
+
+        private void showStatistics() {
+        List<Product> products = inventoryManager.getAllProducts();
+        int totalProducts = products.size();
+        int totalQuantity = products.stream().mapToInt(Product::getQuantity).sum();
+        double totalValue = products.stream().mapToDouble(p -> p.getQuantity() * p.getSellingPrice()).sum();
+
+        List<Transaction> purchases = inventoryManager.getTransactionsByType("Purchase");
+        List<Transaction> sales = inventoryManager.getTransactionsByType("Sales");
+
+        JOptionPane.showMessageDialog(
+            this,
+            "Inventory Statistics\n\n" +
+                "Products: " + totalProducts + "\n" +
+                "Total Quantity: " + totalQuantity + "\n" +
+                "Total Selling Value: $" + decimalFormat.format(totalValue) + "\n\n" +
+                "Purchases: " + purchases.size() + "\n" +
+                "Sales: " + sales.size(),
+            "Statistics",
+            JOptionPane.INFORMATION_MESSAGE
+        );
+        }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(InventoryManagementAppV2::new);
+    }
+}
+
+
